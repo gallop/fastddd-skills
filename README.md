@@ -101,7 +101,7 @@ The skills were verified against these versions: a project generated from the Ma
 
 ## Skill regression cases
 
-The eval suite checks skill selection and outcomes for project creation, PostgreSQL recovery, read-only CQRS review, and permission seeds. Run the read-only cases with `claude plugin eval . --tag portable --no-publish`. The `maven` case needs a shell sandbox, JDK 21, Maven 3.9+, and access to the pinned artifacts inside the isolated run. [Claude Code plugin evals](https://code.claude.com/docs/en/plugin-evals)
+The eval suite checks skill selection and outcomes for project creation, PostgreSQL recovery, read-only CQRS review, and permission seeds. Run the read-only cases with `claude plugin eval . --tag portable --no-publish`. The `maven` case needs a shell sandbox (Linux with bubblewrap and socat, or WSL2; native Windows has none), JDK 21, Maven 3.9+, and two grants a case cannot give itself, the shell and the Maven repository's host (a mirror needs its own): `claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`. It compiles the generated project and grades the exit code and log left in the run, so a cold Maven repository counts against the case timeout. The judge model defaults to `haiku`; pass `--judge-model` when your account cannot use it. `disallowed_tools` in `review-cqrs` needs Claude Code 2.1.299 or later. [Claude Code plugin evals](https://code.claude.com/docs/en/plugin-evals)
 
 ## Documentation
 

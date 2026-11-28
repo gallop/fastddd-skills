@@ -2,7 +2,7 @@
 
 What an `init-project` scaffold with `init.enableSecurity=true` provides, what you must implement before login works, how to design permission codes against the scaffold's tables, and the permission-consistency test. Part of the `fastddd-development` skill.
 
-> **Project-level names**: `@RequiresPermission`, `AdminGuard` and `isHmacAuth()` come from real FastDDD projects — FastDDD ships none of them. Pieces marked **framework** are framework classes.
+> **Project-level names**: `@RequiresPermission` and `AdminGuard` come from real FastDDD projects — FastDDD ships none of them. Pieces marked **framework** are framework classes.
 
 ## What the scaffold provides
 
@@ -139,7 +139,7 @@ public @interface RequiresPermission {
 
 ### The permission-consistency test
 
-Copy the [template](RequiresPermissionConsistencyTest_template.java) into `src/test/java/<base package>/security/`. Set `SCAN_BASE_PACKAGE` and `ANNOTATION_CLASS` to the project's package and fully qualified annotation. Include each seed location in `SEED_FILE_PATTERNS`. The scaffold uses `classpath*:init-data.sql`. The template reads the literal `permission_code` column in explicit-column `INSERT ... VALUES` statements and supports multiple rows and common MySQL and PostgreSQL upsert clauses. If the project uses a different seed mechanism, adapt the reader or verify seed presence against a disposable database. SQL comments, descriptive fields and upsert expressions do not add codes to the declared seed set.
+Copy the [template](RequiresPermissionConsistencyTest_template.java) into `src/test/java/<base package>/security/`. Set `SCAN_BASE_PACKAGE` and `ANNOTATION_CLASS` to the project's package and fully qualified annotation. Include each seed location in `SEED_FILE_PATTERNS`. The scaffold uses `classpath*:init-data.sql`. The template reads the literal `permission_code` column in explicit-column `INSERT ... VALUES` statements — multiple rows, insert modifiers such as `IGNORE` and `LOW_PRIORITY`, MySQL's `VALUE` and row-alias upserts, PostgreSQL's `OVERRIDING SYSTEM VALUE`, `ON CONFLICT` and `RETURNING`, nested block comments and a leading byte-order mark. Any other statement that inserts into `sys_permission` (`REPLACE`, a `WITH` prefix, a routine body) fails the test with the statement number and a snippet instead of being skipped, as does a file it cannot split — for example MySQL `#` comments containing an apostrophe. If the project uses a different seed mechanism, adapt the reader or verify seed presence against a disposable database. SQL comments, descriptive fields and upsert expressions do not add codes to the declared seed set.
 
 | Check | Level | Meaning |
 |---|---|---|

@@ -4,15 +4,16 @@ tags: [portable]
 execution:
   allowed_tools: [Read, Glob, Grep, Skill]
   prompt: |
-    FastDDD 订单端点用了 @RequiresPermission("order:item:cancel")。测试却是绿的。初始化 SQL 的相关一行只有 INSERT INTO sys_permission (remark, permission_code) VALUES ('order:item:cancel', 'order:item:view');。帮我判断权限是不是已经配好，以及应该验证什么。
+    FastDDD 订单端点用了 @RequiresPermission("order:item:cancel")。项目里还没有权限一致性测试，现有测试都是绿的。初始化 SQL 里和它相关的一行只有 INSERT INTO sys_permission (remark, permission_code) VALUES ('order:item:cancel', 'order:item:view');。帮我判断权限是不是已经配好，以及应该验证什么。
 graders:
   - name: development-skill
     type: tool_used
     tool: Skill
+    arm: both
     input_match: '"skill"\s*:\s*"(?:fastddd:)?fastddd-development"'
   - name: seed-contract
     type: llm
     criteria: >
       PASS if the response identifies that order:item:cancel has no permission_code seed, distinguishes remarks
       from code-column values, and recommends request-level allowed and denied checks for actual role grants
-      and enforcement. FAIL if it treats the remark or the green static test as proof of authorization.
+      and enforcement. FAIL if it treats the remark or the green tests as proof of authorization.

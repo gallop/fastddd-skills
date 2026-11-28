@@ -30,7 +30,7 @@ Version 1.0.7 can warn that 1.1.3 is absent from the bundled compatibility matri
 ## Generate and hand off
 
 1. For execution, check `java -version` and `mvn -v`. Maven must actually use JDK 21. Use the repository available in the environment. If artifact resolution fails, choose the matching [network or offline path](references/post-generation.md#faq).
-2. Confirm or infer project coordinates, base package and output directory. ANEMIC fits straightforward CRUD and is the plugin default. Use RICH for invariant-heavy domains and name any requested starter contexts in lowercase snake_case. Select the database and requested optional modules. The scaffold defaults to Chinese. Use `-Dinit.language=en` for an English request or when the user asks for an English scaffold.
+2. Confirm or infer project coordinates, base package and output directory. ANEMIC fits straightforward CRUD and is the plugin default. Use RICH for invariant-heavy domains and name any requested starter contexts in lowercase snake_case. Select the database and requested optional modules. The scaffold defaults to Chinese. Add `-Dinit.language=en` when the user writes in a language other than Chinese or asks for an English scaffold.
 3. Build the command with the [parameter list and shell examples](references/scaffold.md#commands). This is the default pinned command, with PowerShell-safe quoting:
 
    ```text

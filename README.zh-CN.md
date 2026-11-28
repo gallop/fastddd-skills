@@ -101,7 +101,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
 
 ## Skill 回归评测
 
-评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审和权限种子。只读用例可运行 `claude plugin eval . --tag portable --no-publish`。`maven` 用例需要可用的 Shell 沙箱、JDK 21、Maven 3.9+ 和可解析的固定版本制品，在隔离环境执行。 [Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
+评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审和权限种子。只读用例可运行 `claude plugin eval . --tag portable --no-publish`。`maven` 用例还需要 Shell 沙箱（Linux 需安装 bubblewrap 和 socat，或使用 WSL2；原生 Windows 没有）、JDK 21、Maven 3.9+，以及用例自身无法授予的两项权限（Shell 和 Maven 仓库域名，用镜像时换成镜像域名）：`claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`。该用例编译生成的项目，并以运行留下的退出码和日志评分，Maven 本地仓库为空时的下载时间计入用例超时。评审模型默认为 `haiku`，账号不可用时加 `--judge-model`。`review-cqrs` 的 `disallowed_tools` 需要 Claude Code 2.1.299 及以上版本。[Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
 
 ## 文档
 

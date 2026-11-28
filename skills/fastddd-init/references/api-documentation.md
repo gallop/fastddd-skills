@@ -185,9 +185,10 @@ Restart the application — with the response wrapper on, after the wrapper chan
 
 ## Security on: the addresses
 
-Swagger UI (`/swagger-ui/**`) and the definition (`/v3/api-docs/**`) are in the public list, so `http://localhost:8080/swagger-ui/index.html` lists the endpoints without a token once changes 2 and 3 are in. `/swagger-ui.html` is not in it and answers 401, and knife4j's `/doc.html` loads without its `/webjars/**` assets (401 each). To open those two as well, add them to `fastddd.security.http.permit-all-paths` — **the property replaces the whole default list**, so every entry has to be repeated. The `security` and `web` keys for the `fastddd:` block of `application.yml`; the generated `jwt` and `cors` keys are repeated unchanged — a block that also holds `cache`, `monitor` or `search` from the modules you enabled keeps them:
+Swagger UI (`/swagger-ui/**`) and the definition (`/v3/api-docs/**`) are in the public list, so `http://localhost:8080/swagger-ui/index.html` lists the endpoints without a token once changes 2 and 3 are in. `/swagger-ui.html` is not in it and answers 401, and knife4j's `/doc.html` loads without its `/webjars/**` assets (401 each). To open those two as well, add them to `fastddd.security.http.permit-all-paths` — **the property replaces the whole default list**, so every entry has to be repeated. Put the `security` and `web` keys into `application-dev.yml` — the file of the active `dev` profile — so that the wider list does not reach the other profiles. The generated `jwt` and `cors` keys stay in `application.yml` and keep applying, as do `cache`, `monitor` or `search` keys set there:
 
 ```yaml
+# application-dev.yml: add this block as a new top-level key
 fastddd:
   security:
     http:
@@ -206,24 +207,9 @@ fastddd:
         - /error
         - /swagger-ui.html   # added
         - /webjars/**        # added: knife4j's assets
-    jwt:
-      enabled: true
-      secret: ${JWT_SECRET}
-      expiration: 24h
-    cors:
-      enabled: true
-      allowed-origins:
-        - http://localhost:3000
-        - http://localhost:5173
-      allowed-methods:
-        - GET
-        - POST
-        - PUT
-        - DELETE
-      max-age: 3600s
   web:
     openapi:
       enabled: false
 ```
 
-Put both keys into the one `fastddd:` block of the file — a second top-level `fastddd:` key is a duplicate key, and Spring Boot refuses to load the file. `/swagger-ui.html` only redirects to the page; `/webjars/**` is the entry knife4j needs. Restart the application; `/swagger-ui/index.html` and `/doc.html` then list every endpoint without a token.
+To open the two under every profile instead, merge the `http` and `web` keys into the existing `fastddd:` block of `application.yml` rather than adding this block — a second top-level `fastddd:` key in one file is a duplicate key, and Spring Boot refuses to load the file. `/swagger-ui.html` only redirects to the page; `/webjars/**` is the entry knife4j needs. Restart the application; `/swagger-ui/index.html` and `/doc.html` then list every endpoint without a token.

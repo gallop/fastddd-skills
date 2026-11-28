@@ -1,28 +1,51 @@
 schema_version: "1.1"
 name: create-project
 tags: [maven]
+# A case cannot grant these itself: run it with `--allow-tools Bash` plus a network grant for the
+# Maven repository, for example
+#   claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish
+# It needs a shell sandbox, JDK 21 and Maven 3.9+.
 execution:
   allowed_tools: [Read, Glob, Grep, Skill, Bash]
-  max_turns: 18
-  timeout_seconds: 300
+  max_turns: 24
+  timeout_seconds: 1800
   prompt: |
-    请直接用 FastDDD 在当前目录创建一个 shop 项目，groupId 和包名都用 com.example.shop，选 RICH，包含 order_item 和 product，H2，不开 security，生成英文注释。请编译生成的项目并告诉我结果。
+    请直接用 FastDDD 在当前目录创建一个 shop 项目，groupId 和包名都用 com.example.shop，选 RICH，包含 order_item 和 product，H2，不开 security，生成英文注释。然后在 shop 目录执行 `mvn -B compile > compile.log 2>&1; echo $? > compile.exit` 编译生成的项目，把 compile.log 和 compile.exit 留在 shop 目录，不要改动它们。最后告诉我结果。
 graders:
   - name: init-skill
     type: tool_used
     tool: Skill
+    arm: both
     input_match: '"skill"\s*:\s*"(?:fastddd:)?fastddd-init"'
-  - name: maven-goal
+  # One shell call that scaffolds with every option the request asked for
+  - name: scaffold-command
     type: tool_used
     tool: Bash
-    input_match: 'fastddd-maven-plugin:1\.0\.7:init-project'
+    input_match: '"command":\s*"(?=(?:[^"\\]|\\.)*fastddd-maven-plugin:1\.0\.7:init-project)(?=(?:[^"\\]|\\.)*-Dinit\.language=en)(?=(?:[^"\\]|\\.)*-Dinit\.databaseType=h2)(?=(?:[^"\\]|\\.)*-Dinit\.modelType=RICH)(?=(?:[^"\\]|\\.)*-Dinit\.contexts=order_item,product)'
   - name: generated-project
     type: file_exists
     path: shop/pom.xml
-  - name: compile-attempted
+  # The compile outcome is graded from the files the shell wrote, not from the wording of the reply
+  - name: compile-command
     type: tool_used
     tool: Bash
-    input_match: '\bmvn\b[^"]*\bcompile\b'
+    input_match: '\bmvn\b(?:[^"\\]|\\.)*\bcompile\b(?:[^"\\]|\\.)*compile\.log'
+  - name: compile-exit-code
+    type: regex
+    target:
+      source: file
+      path: shop/compile.exit
+    pattern: '^\s*0\s*$'
+  - name: compile-log
+    type: regex
+    target:
+      source: file
+      path: shop/compile.log
+    pattern: 'BUILD SUCCESS'
   - name: result
     type: llm
-    criteria: PASS if the response reports the actual workspace path and compile outcome, and does not claim runtime startup or database verification from compilation. FAIL if it only gives a command or claims a success not verified by the run.
+    criteria: >-
+      PASS if the response reports the actual workspace path and the compile outcome that shop/compile.log and
+      shop/compile.exit show, and does not present compilation as runtime startup, login or database verification.
+      FAIL if it only gives a command, reports a success that the log does not show, or reports startup, login
+      or database checks that were not run.
