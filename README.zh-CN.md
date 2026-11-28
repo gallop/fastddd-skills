@@ -1,0 +1,109 @@
+# fastddd-skills
+
+![License](https://img.shields.io/badge/license-Apache--2.0-blue) ![JDK](https://img.shields.io/badge/JDK-21-orange) ![FastDDD](https://img.shields.io/badge/FastDDD-Framework%201.1.3%20%C2%B7%20Tooling%201.0.7-brightgreen)
+
+[English](README.md) | **简体中文**
+
+基于 [FastDDD](https://github.com/gallop/fastddd-framework) 框架（JDK 21、Spring Boot 3.5）开发业务系统的 Agent 技能：一个负责创建项目，另一个指导项目里的业务代码。
+
+| 技能 | 用途 |
+|---|---|
+| [`fastddd-init`](skills/fastddd-init/SKILL.md) | 用 `init-project` Maven 插件新建 FastDDD 项目：选定模型类型、限界上下文和可选模块，执行一条命令，再完成生成后的准备。数据库表已经存在时怎么开始，也在这里。 |
+| [`fastddd-development`](skills/fastddd-development/SKILL.md) | 在已有的 FastDDD 项目里写业务代码：DDD 分层、聚合根与 Repository、实现模式、安全与权限设计，以及 16 份 Review 检查清单。 |
+
+架构设计阶段的第三个技能 `fastddd-architecture-design` 计划在后续版本加入。
+
+## 环境要求
+
+- 支持 [Agent Skills](https://agentskills.io) 格式（`SKILL.md`）的 Agent。下面的安装方式以 Claude Code 为例。
+- JDK 21 和 Maven 3.9+
+- 能访问 Maven Central，或者能访问代理它的镜像 / 内部仓库
+
+## 安装
+
+### Claude Code（插件市场）
+
+```
+/plugin marketplace add gallop/fastddd-skills
+/plugin install fastddd@fastddd-skills
+```
+
+插件名是 `fastddd`，安装后两个技能显示为 `fastddd:fastddd-init` 和 `fastddd:fastddd-development`。
+
+### Claude Code（手动安装）和其他 Agent
+
+把 `skills/` 下的两个目录复制到 Agent 的技能目录。Claude Code 是 `~/.claude/skills/`（个人）或 `<项目>/.claude/skills/`（仅当前项目）：
+
+```bash
+git clone https://github.com/gallop/fastddd-skills.git
+cp -r fastddd-skills/skills/fastddd-init fastddd-skills/skills/fastddd-development ~/.claude/skills/
+```
+
+## 使用
+
+### 1. 创建项目 —— `fastddd-init`
+
+用自己的语言用一句话描述项目即可：
+
+> 帮我用 FastDDD 新建一个电商后端项目：groupId 用 com.example，项目名叫 shop，需要 order_item 和 product 两个限界上下文，数据库用 PostgreSQL，要开启领域事件。
+
+> Help me create a new e-commerce backend with FastDDD: groupId com.example, project name shop, two bounded contexts (order_item, product), PostgreSQL, events enabled.
+
+技能会检查环境，给出完整命令，并列出和你所选选项对应的后续步骤：
+
+```bash
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
+  -Dinit.groupId=com.example \
+  -Dinit.artifactId=shop \
+  -Dinit.package=com.example.shop \
+  -Dinit.modelType=RICH \
+  -Dinit.databaseType=postgresql \
+  -Dinit.enableEvent=true \
+  -Dinit.contexts=order_item,product
+```
+
+几点值得提前知道：
+
+- **数据库表已经设计好了？** 直接说明。技能会切换到“表对齐”路线：按表名命名上下文、说明生成代码依赖的列约定；表很多时，还会给出插件的 `generate-code` 方案。
+- **非中文团队**：脚手架的注释、README 和提示信息默认是中文。直接要求英文脚手架，或者加 `-Dinit.language=en`。
+- **PowerShell**：每个 `-D` 参数都要加引号，否则会被拆开。技能会给出 PowerShell 写法。
+- **接口文档**：这两个版本下，生成的项目里 Swagger UI 和 knife4j 页面要先做三处小改动（不开 security 时加一个依赖、加一个类、改一个配置项；开了 response wrapper 时再加一个类）才会列出接口。问接口文档时，技能会给出具体做法。
+- **会看到的一条告警**：`目标 Framework 版本 1.1.3 未在兼容矩阵登记…`。插件 1.0.7 每次运行都会打印，这是已知的误报，生成的项目仍然锁定 Framework 1.1.3。
+
+### 2. 开发 —— `fastddd-development`
+
+打开项目，一次给一个具体任务：
+
+> 给订单聚合加一个“取消”方法和对应的接口，要有权限控制。
+
+> Implement the Order aggregate: replace the sample fields, add a `cancel()` operation with a state guard, and add the endpoint with a permission check.
+
+> 按 DDD 分层规则 Review 这个 Repository 的代码。
+
+> 项目开启了 security，怎么登录？要实现什么才能用权限码保护接口？
+
+不需要 PRD。每个任务有它自己的输入：表字段或 DDL、业务规则（状态流转、谁能做什么）；做 Review 时再给出范围。
+
+### 两个技能如何配合
+
+1. `fastddd-init` 只在开始时用一次：命令 → `mvn compile` → 执行 `init-data.sql` → 把数据源指向真实数据库 → 开启 security 时，设置 `JWT_SECRET` 并实现两个安全 SPI。
+2. 之后每个任务都用 `fastddd-development`：找到聚合的已有代码 → 套用对应模式 → `mvn compile`、`mvn test` → 按对应的清单 Review。
+
+## 版本基线
+
+| | |
+|---|---|
+| Framework | `io.github.gallop.fastddd:*:1.1.3` |
+| Tooling | `io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7` |
+| 平台 | JDK 21 · Spring Boot 3.5.16 · Maven 3.9+ |
+
+技能按以上版本验证过：用 Maven Central 上的插件生成的项目可以编译，权限一致性测试模板在其中实跑过；`init-data.sql`、登录、响应格式、领域事件、Outbox、审计日志、`generate-code`、`generate-doc` 这些生成后的步骤，也在该项目里对着 MySQL 8.0 和 PostgreSQL 17 实跑过。两个接口文档页面用真实浏览器打开过：生成后的原样，以及按 `fastddd-init` skill 所述修改之后。
+
+## 文档
+
+- [FastDDD Framework](https://github.com/gallop/fastddd-framework) —— 指南在 `docs/` 下
+- [FastDDD Tooling](https://github.com/gallop/fastddd-tooling) —— `init-project`、`generate-code`、`generate-doc`
+
+## 许可证
+
+[Apache-2.0](LICENSE)

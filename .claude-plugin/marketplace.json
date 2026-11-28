@@ -1,0 +1,16 @@
+{
+  "name": "fastddd-skills",
+  "owner": {
+    "name": "Gallop",
+    "url": "https://github.com/gallop"
+  },
+  "description": "Agent skills for building business systems on the FastDDD framework.",
+  "plugins": [
+    {
+      "name": "fastddd",
+      "source": "./",
+      "description": "FastDDD project scaffolding (fastddd-init) and development practice (fastddd-development).",
+      "license": "Apache-2.0"
+    }
+  ]
+}

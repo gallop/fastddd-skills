@@ -1,0 +1,18 @@
+{
+  "name": "fastddd",
+  "version": "0.1.0",
+  "description": "Agent skills for the FastDDD framework: scaffold a DDD project with fastddd-init and develop it with proven patterns and review checklists using fastddd-development.",
+  "author": {
+    "name": "Gallop"
+  },
+  "homepage": "https://github.com/gallop/fastddd-skills#readme",
+  "repository": "https://github.com/gallop/fastddd-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "fastddd",
+    "ddd",
+    "spring-boot",
+    "maven",
+    "skill"
+  ]
+}

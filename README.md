@@ -1,0 +1,109 @@
+# fastddd-skills
+
+![License](https://img.shields.io/badge/license-Apache--2.0-blue) ![JDK](https://img.shields.io/badge/JDK-21-orange) ![FastDDD](https://img.shields.io/badge/FastDDD-Framework%201.1.3%20%C2%B7%20Tooling%201.0.7-brightgreen)
+
+**English** | [简体中文](README.zh-CN.md)
+
+Agent skills for building business systems on the [FastDDD](https://github.com/gallop/fastddd-framework) framework (JDK 21, Spring Boot 3.5). One skill creates the project; the other guides the code you write in it.
+
+| Skill | Use it to |
+|---|---|
+| [`fastddd-init`](skills/fastddd-init/SKILL.md) | Create a new FastDDD project with the `init-project` Maven plugin: choose the model type, bounded contexts and optional modules, run one command, then finish the post-generation setup. It also covers starting from database tables that already exist. |
+| [`fastddd-development`](skills/fastddd-development/SKILL.md) | Write business code in an existing FastDDD project: DDD layering, aggregate roots and repositories, implementation patterns, security and permission design, and 16 review checklists. |
+
+A third skill for the architecture-design phase, `fastddd-architecture-design`, is planned for a later release.
+
+## Requirements
+
+- An agent that supports the [Agent Skills](https://agentskills.io) format (`SKILL.md`). Installation below is shown for Claude Code.
+- JDK 21 and Maven 3.9+
+- Access to Maven Central, or a mirror / internal repository that proxies it
+
+## Install
+
+### Claude Code (plugin marketplace)
+
+```
+/plugin marketplace add gallop/fastddd-skills
+/plugin install fastddd@fastddd-skills
+```
+
+The plugin is named `fastddd`; its skills appear as `fastddd:fastddd-init` and `fastddd:fastddd-development`.
+
+### Claude Code (manual) and other agents
+
+Copy the two folders under `skills/` into the agent's skills directory. For Claude Code that is `~/.claude/skills/` (personal) or `<project>/.claude/skills/` (project only):
+
+```bash
+git clone https://github.com/gallop/fastddd-skills.git
+cp -r fastddd-skills/skills/fastddd-init fastddd-skills/skills/fastddd-development ~/.claude/skills/
+```
+
+## Usage
+
+### 1. Create the project — `fastddd-init`
+
+Describe the project in one sentence, in your own language:
+
+> Help me create a new e-commerce backend with FastDDD: groupId com.example, project name shop, two bounded contexts (order_item, product), PostgreSQL, events enabled.
+
+> 帮我用 FastDDD 新建一个电商后端项目：groupId 用 com.example，项目名叫 shop，需要 order_item 和 product 两个限界上下文，数据库用 PostgreSQL，要开启领域事件。
+
+The skill checks the environment, gives the complete command, and lists the steps that apply to your options:
+
+```bash
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
+  -Dinit.groupId=com.example \
+  -Dinit.artifactId=shop \
+  -Dinit.package=com.example.shop \
+  -Dinit.modelType=RICH \
+  -Dinit.databaseType=postgresql \
+  -Dinit.enableEvent=true \
+  -Dinit.contexts=order_item,product
+```
+
+Things worth knowing:
+
+- **Tables already designed?** Say so. The skill switches to the table-alignment route: contexts named after the tables, the column conventions the generated code relies on, and — for many tables — the plugin's `generate-code`.
+- **Non-Chinese team?** The scaffold's comments, README and messages are Chinese by default. Ask for an English scaffold, or pass `-Dinit.language=en`.
+- **PowerShell**: quote every `-D` argument, or PowerShell splits it. The skill gives the PowerShell form.
+- **API documentation**: with these versions the generated project's Swagger UI and knife4j pages show no endpoints until three small changes are made (a dependency when security is off, one class, one setting; one more class when the response wrapper is on). The skill gives them when you ask for the documentation.
+- **A warning you will see**: `目标 Framework 版本 1.1.3 未在兼容矩阵登记…` ("target Framework version 1.1.3 is not registered in the compatibility matrix"). Plugin 1.0.7 prints it on every run; it is a known false alarm and the generated project pins Framework 1.1.3.
+
+### 2. Develop — `fastddd-development`
+
+Open the project and give one task at a time:
+
+> Implement the Order aggregate: replace the sample fields, add a `cancel()` operation with a state guard, and add the endpoint with a permission check.
+
+> 给订单聚合加一个“取消”方法和对应的接口，要有权限控制。
+
+> Review this Repository against the DDD layering rules.
+
+> We enabled security in our FastDDD project — how do we log in, and what do we have to implement to protect endpoints with permission codes?
+
+A PRD is not required. Each task needs its own inputs: the table columns or DDL, the business rules (state transitions, who may do what), and — for a review — the scope to review.
+
+### How the two skills fit together
+
+1. `fastddd-init` runs once: the command → `mvn compile` → run `init-data.sql` → point the datasource at a real database → with security enabled, set `JWT_SECRET` and implement the two security SPIs.
+2. `fastddd-development` from then on, per task: find the generated code of the aggregate → apply the pattern → `mvn compile`, `mvn test` → review with the matching checklist.
+
+## Version baseline
+
+| | |
+|---|---|
+| Framework | `io.github.gallop.fastddd:*:1.1.3` |
+| Tooling | `io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7` |
+| Platform | JDK 21 · Spring Boot 3.5.16 · Maven 3.9+ |
+
+The skills were verified against these versions: a project generated from the Maven Central plugin compiles, the permission-consistency test template was run inside it, and the post-generation steps — `init-data.sql`, login, the response contract, domain events, the Outbox, audit logging, `generate-code`, `generate-doc` — were exercised on that project against MySQL 8.0 and PostgreSQL 17. The two API documentation pages were opened in a real browser, as generated and with the changes the `fastddd-init` skill describes.
+
+## Documentation
+
+- [FastDDD Framework](https://github.com/gallop/fastddd-framework) — guides under `docs/`
+- [FastDDD Tooling](https://github.com/gallop/fastddd-tooling) — `init-project`, `generate-code`, `generate-doc`
+
+## License
+
+[Apache-2.0](LICENSE)
