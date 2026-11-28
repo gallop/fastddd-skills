@@ -12,7 +12,7 @@ What an `init-project` scaffold with `init.enableSecurity=true` provides, what y
 | Login endpoints (**framework**) | `AuthController`: `POST /api/auth/login`, `/logout`, `/refresh`; `GET /api/auth/userinfo` | Registered automatically; a bean named `authController` replaces it |
 | Identity bridge (**framework** SPI `SecurityIdentityService`) | `security/AppIdentityService.java` | **Skeleton** — `loadUserByUsername` and `getUserInfo` throw `UnsupportedOperationException` |
 | Permissions and roles of a user (**framework** SPI `SecurityPermissionService`) | nothing generated | The framework default throws `UnsupportedOperationException` — and `/api/auth/login`, `/refresh` and `/userinfo` all call it, so **login fails until a bean exists** |
-| Tables and seeds | `init-data.sql`: `sys_user`, `sys_role`, `sys_permission`, `sys_user_role`, `sys_role_permission`, `sys_audit_log`, `sys_menu`; role `ADMIN`; codes `system:user:view/create/update/delete`, `system:role:view/assign`, `system:permission:view`, `system:menu:view` | Not executed automatically; no user is created (`sys_user.password` holds a BCrypt hash). `sys_audit_log` as created here takes no audit rows — `method VARCHAR(10)`, and PostgreSQL also `success SMALLINT`; widen both before running the script (the `fastddd-init` skill has the statements) |
+| Tables and seeds | `init-data.sql`: `sys_user`, `sys_role`, `sys_permission`, `sys_user_role`, `sys_role_permission`, `sys_audit_log`, `sys_menu`; role `ADMIN`; codes `system:user:view/create/update/delete`, `system:role:view/assign`, `system:permission:view`, `system:menu:view` | Not executed automatically; no user is created (`sys_user.password` holds a BCrypt hash). `sys_audit_log` as created here takes no audit rows — `method VARCHAR(10)`, and PostgreSQL also `success SMALLINT`; apply the [database setup and audit DDL guidance](../../fastddd-init/references/database-setup.md) for the target state |
 
 Not provided at all: a permission annotation, its enforcement, and any login page or client.
 
@@ -20,7 +20,7 @@ Not provided at all: a permission annotation, its enforcement, and any login pag
 
 Right after `init-project` every login fails: the identity skeleton throws, and no `SecurityPermissionService` bean exists. Five steps to a working login:
 
-1. Run `init-data.sql` against the database; insert a user into `sys_user` with a **BCrypt hash** in `password` and link it to a role through `sys_user_role`.
+1. Follow the [database setup workflow](../../fastddd-init/references/database-setup.md). Apply corrected seeds to a fresh project database when needed. On an existing database use its migration and identity provisioning processes. A local test user needs a **BCrypt hash** in `sys_user.password` and an appropriate grant through `sys_user_role`.
 2. Set `JWT_SECRET` to at least 64 UTF-8 bytes of random data (`openssl rand -hex 48`). The framework refuses to start with a shorter secret or with placeholder-like values.
 3. Implement `AppIdentityService` (`SecurityIdentityService`) — the framework picks the `@Component` up automatically:
    - `SecurityUserDetails loadUserByUsername(String username)`: `userId`, `username`, the stored **BCrypt hash** as `password` (the framework compares with `BCryptPasswordEncoder`) and the user's `authorities`; throw `UsernameNotFoundException` for an unknown user.
@@ -46,7 +46,7 @@ Reference: `docs/guides/SPI_REFERENCE.md` §2 (identity §2.1, verification-code
 ### SSO/HMAC dual-mode authentication
 
 - SSO users: take userId from the SecurityContext; they may only operate their own resources
-- HMAC users: check ROLE_SERVICE/ROLE_ADMIN; cross-user operations allowed
+- HMAC clients: authenticate the service identity, then authorize its explicit scope, the requested operation and the target resource or tenant. Cross-user access requires an explicit grant for that boundary.
 
 ### Controller-layer requireUserId
 
@@ -60,7 +60,7 @@ Under SSO, the current user is forcibly taken from the SecurityContext. Prevents
 
 ### JWT + Cookie dual channel
 
-Custom filter by priority: Bearer header first → then Cookie → pass through if neither.
+For a dual channel, prefer a Bearer header when present and reject it if invalid. Only try a cookie when the Authorization header is absent. Evaluate CSRF protection for state-changing requests authenticated by cookies, since browsers send those credentials automatically.
 
 ### SecurityFilterChain replacement strategy
 
@@ -75,28 +75,19 @@ Define a custom `SecurityFilterChain` bean and add your token filter to it — t
 
 Layer 1 needs the authority `ROLE_ADMIN` in `SecurityUserDetails.authorities` (no role prefix is added for you).
 
-### User Controller ownership validation
+### Resource ownership and service authorization
 
-```java
-private void requireOwnership(String resourceId) {
-    if (isHmacAuth()) return;
-    Resource r = queryService.findById(id).orElseThrow(() -> new BusinessException("Not found"));
-    if (!userId.equals(r.getUserId())) throw new BusinessException("Forbidden");
-}
-```
-Use `orElseThrow()`, not `ifPresent()`.
+For a user request, load the resource under the authenticated user's ownership or tenant boundary. Reject a missing resource or mismatched owner using the project's response policy. A user ID in a request body never establishes ownership.
 
-### HMAC scope tiered authorization
+For a service request, check the allowlisted scope against the actual operation and the resource or tenant. Service authentication alone does not grant cross-user access. A submitted scope must originate from a verified credential and a server-defined permission mapping.
 
-| scope | Roles |
-|-------|------|
-| admin / * | ROLE_ADMIN + ROLE_SERVICE |
-| service | ROLE_SERVICE |
-| anything else | ROLE_SERVICE (fail-safe + WARN) |
+### HMAC scope policy
+
+Define an explicit mapping from recognized scopes to service operations and resource boundaries. Reject missing or unknown scopes by default. A broad scope, when the project supports one, requires a deliberate grant and authorization checks at the affected endpoints. Test valid callers and unknown scopes, out-of-tenant resources, and cross-user operations without a grant.
 
 ### Rate-limiting IP source
 
-Trust only `X-Real-IP`; never read `X-Forwarded-For` (forgeable). Rate-limit storage uses a bounded Caffeine cache, not ConcurrentHashMap.
+Use the socket peer address for direct requests. Use forwarding metadata such as `X-Real-IP` only when the immediate peer is a trusted proxy that overwrites the configured header and the deployment prevents clients from bypassing that boundary. Otherwise use the socket peer address. Bound rate-limit storage, for example with a size-limited Caffeine cache.
 
 ## Permission design
 
@@ -120,9 +111,9 @@ Fix the code model on Day 1 — reworking codes later touches every endpoint and
 
 1. **Every write endpoint carries a method-level permission annotation** — a class-level annotation is no substitute: it does not follow endpoints added later in subclasses, and on a base class it does not reach an empty subclass unless the pointcut matches the runtime target class (REV-013 #2, REV-015 #6).
 2. **A `…:view` code guards reads only** — never a write method.
-3. **Multi-value annotations must mean OR** — when the project's annotation defaults to AND, state `logical = RequiresPermission.Logical.OR` explicitly; AND requires holding every code and locks roles out.
+3. **Specify multi-value semantics** — use OR for alternative permissions and AND only when the operation requires every listed permission. Record deliberate AND uses in the template's `ALLOWED_AND` and verify the expected role behaviors.
 4. **Creating an endpoint goes together with seeding its code and granting it to a role.**
-5. **Add the permission-consistency test at kickoff** — a missing seed then fails `mvn test` instead of production.
+5. When using `@RequiresPermission`, add the permission-consistency test as the first permission codes are introduced. Add request-level tests for the actual authorization mechanism.
 
 ### Minimal annotation when the project has none
 
@@ -148,13 +139,13 @@ public @interface RequiresPermission {
 
 ### The permission-consistency test
 
-`references/RequiresPermissionConsistencyTest_template.java` — copy it into `src/test/java/<base package>/security/` and set `SCAN_BASE_PACKAGE` to the project's base package (the test fails fast while the placeholder is still in place). `ANNOTATION_CLASS` defaults to `<base package>.security.RequiresPermission` — the minimal annotation above, kept in the `security` package; point it elsewhere if the project's annotation lives elsewhere. Seeds are read from `classpath*:init-data.sql`; SQL comments are ignored, so a commented-out `INSERT` does not count as seeded. Pure reflection and text scanning: no Spring context, no database, runs with `mvn test`. With no annotated endpoint yet it prints a WARN instead of checking nothing silently.
+Copy the [template](RequiresPermissionConsistencyTest_template.java) into `src/test/java/<base package>/security/`. Set `SCAN_BASE_PACKAGE` and `ANNOTATION_CLASS` to the project's package and fully qualified annotation. Include each seed location in `SEED_FILE_PATTERNS`. The scaffold uses `classpath*:init-data.sql`. The template reads the literal `permission_code` column in explicit-column `INSERT ... VALUES` statements and supports multiple rows and common MySQL and PostgreSQL upsert clauses. If the project uses a different seed mechanism, adapt the reader or verify seed presence against a disposable database. SQL comments, descriptive fields and upsert expressions do not add codes to the declared seed set.
 
 | Check | Level | Meaning |
 |---|---|---|
-| 1 | hard failure | a code referenced by an annotation has no row in `sys_permission` |
-| 2 | soft WARN | seeded codes that no annotation references (orphans) |
-| 3 | hard failure | a multi-value annotation whose `logical` is not OR (unless whitelisted in `ALLOWED_AND`) |
-| 4 | soft WARN | a code outside `module:resource:operation`, or a write code without its seeded `…:view` sibling |
+| 1 | hard failure | A code referenced by an annotation is absent from the declared seeds. |
+| 2 | soft WARN | A seeded code has no matching controller annotation in the scanned scope. |
+| 3 | hard failure | A multi-value annotation uses AND without an entry in `ALLOWED_AND`. |
+| 4 | soft WARN | A code breaks the naming convention or a declared write code lacks its read counterpart. |
 
-Role grants (`sys_role_permission`) are not covered — smoke-test them on a dev database with a role that holds only the new code.
+The template reads direct `@RequiresPermission` annotations and seed files without starting Spring or connecting to a database. An empty annotation scan emits a warning. On a project using `@PreAuthorize` or a different permission mechanism, use integration tests for that mechanism. For permission changes, load role grants and verify allowed and denied requests on the affected endpoints, including inherited endpoints where applicable. A green static check demonstrates code-to-seed consistency within its scan scope.

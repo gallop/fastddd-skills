@@ -49,7 +49,7 @@ cp -r fastddd-skills/skills/fastddd-init fastddd-skills/skills/fastddd-developme
 
 > Help me create a new e-commerce backend with FastDDD: groupId com.example, project name shop, two bounded contexts (order_item, product), PostgreSQL, events enabled.
 
-技能会检查环境，给出完整命令，并列出和你所选选项对应的后续步骤：
+只问命令时，技能会给出完整命令和适用的后续步骤。明确要求创建项目时，会在工具链可用的情况下执行生成并编译：
 
 ```bash
 mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
@@ -64,7 +64,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
 
 几点值得提前知道：
 
-- **数据库表已经设计好了？** 直接说明。技能会切换到“表对齐”路线：按表名命名上下文、说明生成代码依赖的列约定；表很多时，还会给出插件的 `generate-code` 方案。
+- **数据库表已经设计好了？** 直接说明。技能会切换到“表对齐”路线：先只读检查表结构，再按业务边界选择手工适配或对指定业务表运行 `generate-code`。新库、已有库和初始化中断分别按[数据库指南](skills/fastddd-init/references/database-setup.md)处理。
 - **非中文团队**：脚手架的注释、README 和提示信息默认是中文。直接要求英文脚手架，或者加 `-Dinit.language=en`。
 - **PowerShell**：每个 `-D` 参数都要加引号，否则会被拆开。技能会给出 PowerShell 写法。
 - **接口文档**：这两个版本下，生成的项目里 Swagger UI 和 knife4j 页面要先做三处小改动（不开 security 时加一个依赖、加一个类、改一个配置项；开了 response wrapper 时再加一个类）才会列出接口。问接口文档时，技能会给出具体做法。
@@ -86,8 +86,8 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
 
 ### 两个技能如何配合
 
-1. `fastddd-init` 只在开始时用一次：命令 → `mvn compile` → 执行 `init-data.sql` → 把数据源指向真实数据库 → 开启 security 时，设置 `JWT_SECRET` 并实现两个安全 SPI。
-2. 之后每个任务都用 `fastddd-development`：找到聚合的已有代码 → 套用对应模式 → `mvn compile`、`mvn test` → 按对应的清单 Review。
+1. `fastddd-init` 负责生成和编译，随后按需要检查数据源、表结构和已启用能力。全量种子脚本用于确认过的项目新库，已有库走项目迁移流程。
+2. `fastddd-development` 先识别项目布局，再按任务处理。实现时沿用已有模式并验证受影响模块。评审时依据对应清单，报告有证据的问题和影响。
 
 ## 版本基线
 
@@ -98,6 +98,10 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
 | 平台 | JDK 21 · Spring Boot 3.5.16 · Maven 3.9+ |
 
 技能按以上版本验证过：用 Maven Central 上的插件生成的项目可以编译，权限一致性测试模板在其中实跑过；`init-data.sql`、登录、响应格式、领域事件、Outbox、审计日志、`generate-code`、`generate-doc` 这些生成后的步骤，也在该项目里对着 MySQL 8.0 和 PostgreSQL 17 实跑过。两个接口文档页面用真实浏览器打开过：生成后的原样，以及按 `fastddd-init` skill 所述修改之后。
+
+## Skill 回归评测
+
+评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审和权限种子。只读用例可运行 `claude plugin eval . --tag portable --no-publish`。`maven` 用例需要可用的 Shell 沙箱、JDK 21、Maven 3.9+ 和可解析的固定版本制品，在隔离环境执行。 [Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
 
 ## 文档
 

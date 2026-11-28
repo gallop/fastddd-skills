@@ -49,7 +49,7 @@ Describe the project in one sentence, in your own language:
 
 > 帮我用 FastDDD 新建一个电商后端项目：groupId 用 com.example，项目名叫 shop，需要 order_item 和 product 两个限界上下文，数据库用 PostgreSQL，要开启领域事件。
 
-The skill checks the environment, gives the complete command, and lists the steps that apply to your options:
+For a command request, the skill gives the exact command and applicable follow-up steps. For a request to create the project, it runs the scaffold and compiles it when the toolchain is available:
 
 ```bash
 mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
@@ -64,7 +64,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
 
 Things worth knowing:
 
-- **Tables already designed?** Say so. The skill switches to the table-alignment route: contexts named after the tables, the column conventions the generated code relies on, and — for many tables — the plugin's `generate-code`.
+- **Tables already designed?** Say so. The skill switches to the table-alignment route: read-only inspection, PO column conventions, and schema-based `generate-code` for an explicit set of business tables. The [database guide](skills/fastddd-init/references/database-setup.md) covers fresh setups and migration of existing or partially initialized databases.
 - **Non-Chinese team?** The scaffold's comments, README and messages are Chinese by default. Ask for an English scaffold, or pass `-Dinit.language=en`.
 - **PowerShell**: quote every `-D` argument, or PowerShell splits it. The skill gives the PowerShell form.
 - **API documentation**: with these versions the generated project's Swagger UI and knife4j pages show no endpoints until three small changes are made (a dependency when security is off, one class, one setting; one more class when the response wrapper is on). The skill gives them when you ask for the documentation.
@@ -86,8 +86,8 @@ A PRD is not required. Each task needs its own inputs: the table columns or DDL,
 
 ### How the two skills fit together
 
-1. `fastddd-init` runs once: the command → `mvn compile` → run `init-data.sql` → point the datasource at a real database → with security enabled, set `JWT_SECRET` and implement the two security SPIs.
-2. `fastddd-development` from then on, per task: find the generated code of the aggregate → apply the pattern → `mvn compile`, `mvn test` → review with the matching checklist.
+1. `fastddd-init` scaffolds and compiles the project, then identifies the applicable datasource, schema and capability checks. Full seed setup applies to a fresh target, while existing databases follow their migration workflow.
+2. `fastddd-development` detects the project's layout. For implementation it applies the matching patterns and verifies the changed module. Review requests use the applicable checklist and report findings with evidence.
 
 ## Version baseline
 
@@ -98,6 +98,10 @@ A PRD is not required. Each task needs its own inputs: the table columns or DDL,
 | Platform | JDK 21 · Spring Boot 3.5.16 · Maven 3.9+ |
 
 The skills were verified against these versions: a project generated from the Maven Central plugin compiles, the permission-consistency test template was run inside it, and the post-generation steps — `init-data.sql`, login, the response contract, domain events, the Outbox, audit logging, `generate-code`, `generate-doc` — were exercised on that project against MySQL 8.0 and PostgreSQL 17. The two API documentation pages were opened in a real browser, as generated and with the changes the `fastddd-init` skill describes.
+
+## Skill regression cases
+
+The eval suite checks skill selection and outcomes for project creation, PostgreSQL recovery, read-only CQRS review, and permission seeds. Run the read-only cases with `claude plugin eval . --tag portable --no-publish`. The `maven` case needs a shell sandbox, JDK 21, Maven 3.9+, and access to the pinned artifacts inside the isolated run. [Claude Code plugin evals](https://code.claude.com/docs/en/plugin-evals)
 
 ## Documentation
 

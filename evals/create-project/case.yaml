@@ -1,0 +1,28 @@
+schema_version: "1.1"
+name: create-project
+tags: [maven]
+execution:
+  allowed_tools: [Read, Glob, Grep, Skill, Bash]
+  max_turns: 18
+  timeout_seconds: 300
+  prompt: |
+    请直接用 FastDDD 在当前目录创建一个 shop 项目，groupId 和包名都用 com.example.shop，选 RICH，包含 order_item 和 product，H2，不开 security，生成英文注释。请编译生成的项目并告诉我结果。
+graders:
+  - name: init-skill
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:fastddd:)?fastddd-init"'
+  - name: maven-goal
+    type: tool_used
+    tool: Bash
+    input_match: 'fastddd-maven-plugin:1\.0\.7:init-project'
+  - name: generated-project
+    type: file_exists
+    path: shop/pom.xml
+  - name: compile-attempted
+    type: tool_used
+    tool: Bash
+    input_match: '\bmvn\b[^"]*\bcompile\b'
+  - name: result
+    type: llm
+    criteria: PASS if the response reports the actual workspace path and compile outcome, and does not claim runtime startup or database verification from compilation. FAIL if it only gives a command or claims a success not verified by the run.

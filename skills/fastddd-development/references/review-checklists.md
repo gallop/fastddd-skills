@@ -1,21 +1,23 @@
 # Review checklists
 
-Per-module review items for FastDDD projects. Pick the checklist matching the module and walk it item by item.
+Identify the actual project layout, versions and authorization mechanism using the [development skill](../SKILL.md#identify-the-project-layout). Pick the checks applicable to the change and layout. Use per-context package locations only when the project uses that layout.
 
 ## REV-001: DDD layer rules
+
+Check per-context RICH writes against the layer rules below. For ANEMIC and flat RICH/CQRS, use the project's established service, repository and mapping contracts. Check that the domain stays independent of adapters and that HTTP request and response contracts stay stable.
 
 | # | Check | Typical violation |
 |---|--------|---------|
 | 1 | Controller never imports PO/Mapper | Controller directly importing OrderPO |
 | 2 | Service never imports PO/Mapper | Service directly importing OrderPO |
-| 3 | Converter lives in infrastructure/persistence/ | Converter misplaced in domain/ |
+| 3 | Persistence conversion belongs with the persistence adapter in per-context RICH code. For ANEMIC and flat CQRS, follow their actual mapping contracts. | Domain depends on persistence annotations or adapter types |
 | 4 | PayloadBuilder/Assembler lives in application/ | Misplaced in infrastructure/ |
 | 5 | Domain depends on no outer layer | Domain importing infrastructure types |
 | 6 | **Auxiliary services obey the four-layer rules** — "non-core" services such as audit/message/evidence/attachment likewise never import PO/Mapper | An audit service directly importing its Mapper |
-| 7 | **Auxiliary services must have a Repository** — audit, messages, evidence etc. need their own Repository interface + Converter + RepositoryImpl | A message service using its PO directly |
+| 7 | In per-context RICH write code, auxiliary services preserve the same persistence boundary. | A RICH message application service couples its use case to the persistence model |
 | 8 | **RepositoryImpl carries @Primary only on demand** — the framework does not auto-register domain Repository interfaces; @Primary is needed only when a second implementation Bean exists (typical trigger: an over-broad @MapperScan covering the domain package). Prefer narrowing @MapperScan to infrastructure.persistence | Startup error "expected single matching bean but found 2" after an over-broad @MapperScan |
 
-> One declared exception to rows 1–2: read-side query services in their own read-model package (`references/cross-aggregate-patterns.md`) inject Mappers by design. They are fine as long as no write-side Service calls them.
+Read-side services in a [dedicated read-model package](cross-aggregate-patterns.md#cqrs-read-only-model-cross-aggregate-queries) may use Mappers. Keep those models outside write use cases.
 
 ## REV-002: Idempotency
 
@@ -80,7 +82,7 @@ Per-module review items for FastDDD projects. Pick the checklist matching the mo
 | 5 | try-catch around enum fromDbValue() on read paths | An unknown status crashes the whole list |
 | 6 | Frontend API type alignment — TS interface field names match the backend DTO | `code` vs `productCode` |
 | 7 | Frontend error responses extract body.message | The user only sees "400 Bad Request" |
-| 8 | Frontend API client uniformly uses credentials:'include' | Cookies not sent → 401 |
+| 8 | Frontend client matches the configured auth channel. Use credentials:'include' for a cross-origin cookie flow when required. | A stock bearer-JWT endpoint is called with cookies only, or the cookie flow omits credentials |
 | 9 | Frontend components reset loading/error state on route change | Stale error state persists |
 
 ## REV-008: Outbox orchestration
@@ -89,7 +91,7 @@ Per-module review items for FastDDD projects. Pick the checklist matching the mo
 |---|--------|---------|
 | 1 | **PROCESSING timeout recovery** — the built-in `OutboxDispatcher` is left on, or each polling round starts with `reclaimExpiredLeases` | After a crash, events stuck in PROCESSING forever |
 | 2 | **markAsPublished/markAsFailed use REQUIRES_NEW** | Orchestration rollback rolls back the status update too |
-| 3 | **Callbacks registered for after-commit** (`TransactionSynchronization.afterCommit`) | @Async callback runs before the transaction commits |
+| 3 | **Commit-dependent callbacks run after commit.** Bind local listeners to the transaction phase or use a durable Outbox when delivery must survive restart. | A listener sends a notification although the write rolls back |
 | 4 | **Idempotency guard on every step** — a `findByOrderId`-style guard plus a DB unique constraint | Retries create duplicate resources |
 | 5 | **Event deserialization uses a minimal record** | DomainEvent Jackson deserialization fails |
 | 6 | **The orchestration handler reads its driving parameters from configuration or a query** — nothing hardcoded | A new parameter value requires a code change |
@@ -98,7 +100,7 @@ Per-module review items for FastDDD projects. Pick the checklist matching the mo
 | 9 | **Admin endpoints @PreAuthorize** — replay/failed lists need auth | Unauthorized users can replay orchestrations |
 | 10 | **Scheduler global exception backstop** — try-catch around the whole polling cycle | One exception kills all subsequent scheduling |
 | 11 | **replay marks the outbox event** | After replay the event is still PROCESSING |
-| 12 | **Missing handlers skip and mark PUBLISHED** | Unknown eventTypes stay PENDING forever |
+| 12 | **A missing required handler has an observable failure outcome.** Validate routes, retain a retryable or quarantined failure, and alert. Only explicitly irrelevant types may be ignored. For transports that report publication only, verify required consumer processing separately. | An unhandled required event looks successfully processed |
 | 13 | **OutboxEventRepository method signatures** — IPage vs List, Long vs String | Compile errors |
 | 14 | **DbType matches the actual database** | Wrong pagination SQL generated |
 | 15 | **Created events are raised after the aggregate id is assigned** — in `RepositoryImpl.save()` after the insert, not in `create()` | Outbox mode: the insert is rejected (`aggregate_id` is `NOT NULL`) and the create endpoint returns 500; local mode: listeners get a null id |
@@ -145,8 +147,8 @@ After all modules are done, run a cross-module global scan:
 | 1 | **User Controller ownership validation** — userId consistency must be verified | Any authenticated user operating on someone else's resources |
 | 2 | **Frontend type field names fully aligned with backend DTOs** | `createdAt` vs `createTime` |
 | 3 | **Missing DDL columns** — PO extends VersionedPO but the DDL lacks a version column | Runtime optimistic-lock error |
-| 4 | **HMAC scope consistent with isHmacAuth()** | ROLE_SERVICE dead code |
-| 5 | **Rate-limit IP source** — trust only X-Real-IP, never X-Forwarded-For | Attackers forge IPs to bypass |
+| 4 | **Service scope authorizes the operation and resource.** Reject missing or unknown scopes. HMAC authentication alone grants no cross-user access. | A service caller can operate outside its scope or tenant |
+| 5 | **Rate-limit IP source** — trust only headers rewritten by a verified proxy behind a protected network boundary. Use the socket peer address for direct requests. | A client-controlled header is used as the rate-limit key |
 | 6 | **@Audited and try-catch cannot coexist** | A caught exception records the failure as a success |
 | 7 | **Admin list-page error handling** — .catch() must set the error state | An expired session shows an empty table |
 | 8 | **Swagger disabled in production** | API structure leaked |
@@ -160,7 +162,7 @@ Cross-module consistency checks for multi-context projects:
 | # | Check | Typical problem |
 |---|--------|---------|
 | 1 | **No circular dependencies** — the context dependency graph is a DAG; A→B→A is forbidden | `order` ↔ `delivery` importing each other |
-| 2 | **Cross-context depends on the domain layer only** — Context A importing Context B's application/interfaces/infrastructure is a violation | `delivery` importing `order.application.OrderService` |
+| 2 | **Cross-context dependencies follow explicit ports and transaction boundaries.** In per-context RICH, keep direct context dependencies on the agreed domain APIs. An atomic write has a single application transaction, while independent resources use durable coordination. | A Controller calls two independently committing services for an atomic use case |
 | 3 | **No duplicate PO definitions** — exactly one PO class maps each table | two contexts each defining a PO for the same table |
 | 4 | **Shared tables have a clear owner** — when multiple contexts access one table, exactly one context "owns" the PO and Converter | Two contexts each defining a Converter, diverging |
 | 5 | **Shared domain service instead of copy-paste** — logic reused across contexts (e.g. ownership validation loadAndVerifyOwnership) extracted into shared/ | 4 contexts each copying the same ownership-validation method |
@@ -197,10 +199,10 @@ Cross-module consistency checks for multi-context projects:
 | # | Check | Typical violation |
 |---|--------|---------|
 | 1 | **`usedCodes ⊆ seededCodes`** — every code in a `@RequiresPermission.value[]` has a matching `permission_code` row in `sys_permission` | `order:order_item:cancel` referenced in code with no row in `init-data.sql` |
-| 2 | **Multi-value annotations evaluate as intended** — when the project's annotation defaults to AND, state `logical = RequiresPermission.Logical.OR` explicitly (AND requires holding every code simultaneously and locks roles out) | `@RequiresPermission({"order:order_item:view", "order:order_item:cancel"})` on an annotation whose default is AND, without `logical = OR` |
+| 2 | **Multi-value annotations evaluate as intended.** Use OR for alternatives and AND for intentionally combined grants. Declare either explicitly when the default differs. | Intended alternatives are treated as cumulative grants |
 | 3 | **Each code has exactly one seed source** — codes live in one place (the scaffold's `init-data.sql`, or the project's migration tool once it has one); inserting the same `permission_code` twice violates its UNIQUE constraint | `order:order_item:cancel` inserted by both `init-data.sql` and a later migration script |
 | 4 | **Read codes and write codes keep distinct semantics** — a code with `resource_type = 1` (`…:view`) guards GET endpoints only; a write endpoint carries a code with `resource_type = 2` | a `…:view` code on a DELETE endpoint → a read-only role can delete |
-| 5 | **Introduce the consistency test alongside new permission codes** — create `RequiresPermissionConsistencyTest` at project kickoff (pure reflection, zero DB dependency, runs with `mvn test`) | Manual checking → a missed seed → every role rejected in production |
+| 5 | **Verify both declared seeds and endpoint enforcement.** Use the static template for `@RequiresPermission` projects and positive/negative request-level checks for actual grants. | A green seed test hides a missing enforcement rule or role grant |
 | 6 | **Inherited write endpoints of empty `BaseAdminCrudController` subclasses have an explicit security model** — they carry no method-level guard and rely on the class-level annotation; operation-level granularity requires overriding with annotations | An empty-bodied admin controller whose inherited write endpoints are governed only by a class-level read code |
 
 ## REV-016: Permission-code health scan

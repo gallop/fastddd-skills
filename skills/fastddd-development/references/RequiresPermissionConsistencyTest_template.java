@@ -20,7 +20,9 @@
  *   3. SEED_FILE_PATTERNS already covers the scaffold's init-data.sql; add patterns when codes are
  *      also seeded by other files (migration scripts, extra seed files)
  *   4. Fill in ALLOWED_AND (a whitelist of deliberate AND usages; empty for most projects)
- *   5. Adjust PERM_CODE_PATTERN when the project's code naming convention differs
+ *   5. Adjust PERMISSION_CODE_FORMAT when the project's code naming convention differs.
+ *      Adapt the seed reader if the project uses something other than explicit-column
+ *      INSERT ... VALUES statements with literal permission_code values.
  *
  * Four checks:
  *   Check 1 (hard failure): usedCodes ⊆ seededCodes — referenced but unseeded → the permission
@@ -31,7 +33,7 @@
  *   Check 4 (soft WARN): codes outside the module:resource:operation form, and write codes whose
  *                        module:resource:view read sibling is not seeded — typo detection
  *
- * A third test method exercises the template's own seed-SQL parsing; it is safe to delete.
+ * Parser tests exercise the supported seed statements and the false-positive regression.
  */
 
 // ======== Replace with the project's package ========
@@ -59,6 +61,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Permission-code consistency contract test.
@@ -89,8 +92,8 @@ class RequiresPermissionConsistencyTest {
     /**
      * Locations of seed SQL files (classpath resource patterns). The scaffold seeds sys_permission in
      * init-data.sql; add the project's migration or extra seed files here when they insert permission rows.
-     * Only INSERT INTO sys_permission statements are read, with SQL comments stripped — a commented-out
-     * INSERT does not count as seeded.
+     * Only literal permission_code values in explicit-column INSERT ... VALUES statements into
+     * sys_permission are read. SQL comments and strings in other columns do not count as seeds.
      */
     private static final String[] SEED_FILE_PATTERNS = {
             "classpath*:init-data.sql",
@@ -102,25 +105,27 @@ class RequiresPermissionConsistencyTest {
      */
     private static final Set<String> ALLOWED_AND = Set.of();
 
-    /**
-     * Regex for a permission code as a quoted SQL string literal. By default matches identifiers with
-     * one or more ':'-separated segments (e.g. 'system:user:view'), case-insensitively.
-     * Adjust to the project's code naming convention.
-     */
-    private static final Pattern PERM_CODE_PATTERN =
-            Pattern.compile("'([a-z][a-z0-9_-]*(?::[a-z0-9_-]+)+)'", Pattern.CASE_INSENSITIVE);
-
-    /** Start of an INSERT INTO sys_permission statement (INSERT IGNORE INTO … on MySQL included). */
-    private static final Pattern INSERT_SYS_PERMISSION_HEAD =
-            Pattern.compile("^\\s*insert\\s+(?:ignore\\s+)?into\\s+sys_permission\\b", Pattern.CASE_INSENSITIVE);
-
-    /** Convention: a code has module:resource:operation, and read codes end with the operation "view". */
-    private static final int CODE_SEGMENTS = 3;
+    private static final Pattern PERMISSION_CODE_FORMAT =
+            Pattern.compile("[a-z][a-z0-9_]*(?::[a-z][a-z0-9_]*){2}");
     private static final String READ_OPERATION = "view";
 
     // ======== Generic logic below — usually no changes needed ========
 
+    private static final String SQL_IDENTIFIER = "[a-z_][a-z0-9_$]*";
+    private static final String QUALIFIER = "(?:" + SQL_IDENTIFIER + "|\"" + SQL_IDENTIFIER
+            + "\"|`" + SQL_IDENTIFIER + "`)";
+    private static final Pattern INSERT_SYS_PERMISSION_HEAD = Pattern.compile(
+            "^\\s*insert\\s+(?:ignore\\s+)?into\\s+(?:" + QUALIFIER + "\\s*\\.\\s*)?"
+                    + "(?:sys_permission(?![a-z0-9_$])|\"sys_permission\"|`sys_permission`)(?!\\s*\\.)",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern COLUMNS_AND_VALUES =
+            Pattern.compile("\\s*\\(([^()]*)\\)\\s*values\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern INSERT_SUFFIX = Pattern.compile(
+            "(?:on\\s+(?:conflict\\b|duplicate\\s+key\\s+update\\b)|returning\\b)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern QUOTED_LITERAL_ESCAPE = Pattern.compile("''|\\\\([\\\\'])");
+
     private record PermOccurrence(String location, String[] codes, Object logical) {}
+    private record SqlTuple(List<String> fields, int end) {}
 
     @Test
     @DisplayName("Check 1 + Check 3: used ⊆ seeded + multi-value must be OR")
@@ -183,13 +188,13 @@ class RequiresPermissionConsistencyTest {
         Set<String> allCodes = new TreeSet<>(seededCodes);
         allCodes.addAll(usedCodes);
         for (String code : allCodes) {
-            String[] segments = code.split(":");
-            boolean readCode = READ_OPERATION.equals(segments[segments.length - 1]);
-            if (segments.length != CODE_SEGMENTS) {
-                namingProblems.add(code + " -> expected " + CODE_SEGMENTS + " ':'-separated segments");
+            if (!PERMISSION_CODE_FORMAT.matcher(code).matches()) {
+                namingProblems.add(code + " -> expected lowercase module:resource:operation");
                 continue;
             }
-            String readSibling = segments[0] + ":" + segments[1] + ":" + READ_OPERATION;
+            int lastColon = code.lastIndexOf(':');
+            boolean readCode = READ_OPERATION.equals(code.substring(lastColon + 1));
+            String readSibling = code.substring(0, lastColon + 1) + READ_OPERATION;
             if (!readCode && !seededCodes.contains(readSibling)) {
                 namingProblems.add(code + " -> write code without a seeded read sibling '" + readSibling + "' (resource typo?)");
             }
@@ -201,25 +206,38 @@ class RequiresPermissionConsistencyTest {
     }
 
     @Test
-    @DisplayName("Template self-test: seed SQL parsing")
+    @DisplayName("Template self-test: extract only permission_code from scaffold-style inserts")
     void seedSqlParsingSelfTest() {
         String sql = """
                 -- INSERT INTO sys_permission (permission_code) VALUES ('order:commented:view');
                 /* INSERT INTO sys_permission (permission_code) VALUES ('order:blocked:view'); */
-                INSERT IGNORE INTO sys_permission (permission_code, remark)
-                VALUES ('order:view:view', 'semi; colon -- not a comment'), ('order:order:create', 'it''s quoted');
+                INSERT IGNORE /* inline comment */ INTO `app`.`sys_permission`
+                  (remark, `permission_code`, create_time) VALUES
+                    ('order:item:cancel', 'order:item:view', COALESCE(NULL, CURRENT_TIMESTAMP)),
+                    ('semi; colon -- it''s quoted', 'order:item:create', CURRENT_TIMESTAMP)
+                  ON DUPLICATE KEY UPDATE remark = 'order:item:delete';
                 INSERT INTO sys_role_permission (role_id, permission_id) VALUES (1, 2);
-                INSERT INTO sys_permission (permission_code) VALUES ('Order:Report:Export');
+                INSERT INTO public."sys_permission" ("permission_code")
+                VALUES ('Order:Report:Export') ON CONFLICT DO NOTHING;
+                INSERT INTO sys_permission (permission_code) VALUES ('order:item:read')
                 """;
-        Set<String> codes = new TreeSet<>();
-        for (String insert : sysPermissionInserts(sql)) {
-            Matcher codeMatcher = PERM_CODE_PATTERN.matcher(insert);
-            while (codeMatcher.find()) {
-                codes.add(codeMatcher.group(1));
-            }
-        }
-        // commented-out inserts ignored, ';' and '--' inside literals kept, other tables ignored, case-insensitive
-        assertThat(codes).containsExactlyInAnyOrder("order:view:view", "order:order:create", "Order:Report:Export");
+        assertThat(seedCodesIn(sql)).containsExactlyInAnyOrder(
+                "order:item:view", "order:item:create", "Order:Report:Export", "order:item:read");
+    }
+
+    @Test
+    @DisplayName("Template self-test: unsupported SQL seed forms fail explicitly")
+    void unsupportedSeedSqlSelfTest() {
+        assertThatThrownBy(() -> seedCodesIn("INSERT INTO sys_permission VALUES ('order:item:view');"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("explicit column list");
+        assertThatThrownBy(() -> seedCodesIn("INSERT INTO sys_permission (permission_code) SELECT code FROM staging;"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("literal VALUES");
+        assertThatThrownBy(() -> seedCodesIn(
+                "INSERT INTO sys_permission (permission_code, remark) VALUES (concat('order:', 'item:view'), 'note');"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("string literal");
     }
 
     // ======== Internal helpers ========
@@ -344,39 +362,139 @@ class RequiresPermissionConsistencyTest {
         for (String pattern : SEED_FILE_PATTERNS) {
             Resource[] resources = resolver.getResources(pattern);
             for (Resource r : resources) {
-                String text = new String(r.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-                for (String insert : sysPermissionInserts(text)) {
-                    Matcher codeMatcher = PERM_CODE_PATTERN.matcher(insert);
-                    while (codeMatcher.find()) {
-                        result.add(codeMatcher.group(1));
-                    }
+                try (var input = r.getInputStream()) {
+                    result.addAll(seedCodesIn(new String(input.readAllBytes(), StandardCharsets.UTF_8)));
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalStateException("Cannot read permission seeds from " + r.getDescription()
+                            + ": " + e.getMessage(), e);
                 }
             }
         }
         if (result.isEmpty()) {
             // Guard against a vacuous pass: with no seeds found, Check 1 would never fail
             throw new IllegalStateException("No seeded permission codes found under " + List.of(SEED_FILE_PATTERNS)
-                    + " — fix SEED_FILE_PATTERNS / PERM_CODE_PATTERN");
+                    + " — check SEED_FILE_PATTERNS and the project's seed format");
         }
         return result;
     }
 
-    /**
-     * Splits seed SQL into statements and returns those that insert into sys_permission.
-     * SQL comments (-- and slash-star) are removed first, and a ';' inside a string literal does not
-     * end the statement; '' and a backslash escape stand for a quote inside a literal.
-     */
-    static List<String> sysPermissionInserts(String sql) {
+    static Set<String> seedCodesIn(String sql) {
+        Set<String> codes = new TreeSet<>();
+        for (String insert : sqlStatements(sql)) {
+            Matcher head = INSERT_SYS_PERMISSION_HEAD.matcher(insert);
+            if (!head.lookingAt()) {
+                continue;
+            }
+            Matcher values = COLUMNS_AND_VALUES.matcher(insert).region(head.end(), insert.length());
+            if (!values.lookingAt()) {
+                throw new IllegalArgumentException("sys_permission seeds require an explicit column list and literal VALUES");
+            }
+            String[] columns = values.group(1).split(",", -1);
+            int codeIndex = -1;
+            for (int i = 0; i < columns.length; i++) {
+                String column = columns[i].strip();
+                if (column.equalsIgnoreCase("permission_code") || column.equalsIgnoreCase("\"permission_code\"")
+                        || column.equalsIgnoreCase("`permission_code`")) {
+                    codeIndex = i;
+                    break;
+                }
+            }
+            if (codeIndex < 0) {
+                throw new IllegalArgumentException("sys_permission insert is missing the permission_code column");
+            }
+            int offset = skipWhitespace(insert, values.end());
+            while (true) {
+                SqlTuple tuple = readTuple(insert, offset);
+                if (tuple.fields().size() != columns.length) {
+                    throw new IllegalArgumentException("sys_permission insert column and value counts differ");
+                }
+                codes.add(permissionCodeLiteral(tuple.fields().get(codeIndex)));
+                offset = skipWhitespace(insert, tuple.end());
+                if (offset == insert.length()
+                        || INSERT_SUFFIX.matcher(insert).region(offset, insert.length()).lookingAt()) {
+                    break;
+                }
+                if (insert.charAt(offset) != ',') {
+                    throw new IllegalArgumentException("Unsupported clause after sys_permission VALUES");
+                }
+                offset = skipWhitespace(insert, offset + 1);
+            }
+        }
+        return codes;
+    }
+
+    private static SqlTuple readTuple(String sql, int offset) {
+        if (offset >= sql.length() || sql.charAt(offset) != '(') {
+            throw new IllegalArgumentException("Expected a parenthesized sys_permission VALUES row");
+        }
+        List<String> fields = new ArrayList<>();
+        int fieldStart = offset + 1;
+        int depth = 0;
+        for (int i = fieldStart; i < sql.length(); i++) {
+            char c = sql.charAt(i);
+            if (isQuote(c)) {
+                i = quotedEnd(sql, i) - 1;
+            } else if (depth == 0 && (c == ',' || c == ')')) {
+                fields.add(sql.substring(fieldStart, i).strip());
+                if (c == ')') {
+                    return new SqlTuple(fields, i + 1);
+                }
+                fieldStart = i + 1;
+            } else if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth--;
+            }
+        }
+        throw new IllegalArgumentException("Unclosed sys_permission VALUES row");
+    }
+
+    private static String permissionCodeLiteral(String field) {
+        if (field.isEmpty() || field.charAt(0) != '\'' || quotedEnd(field, 0) != field.length()) {
+            throw new IllegalArgumentException("The permission_code value must be a single SQL string literal");
+        }
+        return QUOTED_LITERAL_ESCAPE.matcher(field.substring(1, field.length() - 1))
+                .replaceAll(match -> Matcher.quoteReplacement(match.group(1) == null ? "'" : match.group(1)));
+    }
+
+    private static int skipWhitespace(String sql, int index) {
+        while (index < sql.length() && Character.isWhitespace(sql.charAt(index))) {
+            index++;
+        }
+        return index;
+    }
+
+    private static boolean isQuote(char c) {
+        return c == '\'' || c == '"' || c == '`';
+    }
+
+    private static int quotedEnd(String sql, int offset) {
+        char quote = sql.charAt(offset);
+        for (int i = offset + 1; i < sql.length(); i++) {
+            char c = sql.charAt(i);
+            if (c == '\\' && quote == '\'') {
+                i++;
+            } else if (c == quote) {
+                if (i + 1 == sql.length() || sql.charAt(i + 1) != quote) {
+                    return i + 1;
+                }
+                i++;
+            }
+        }
+        throw new IllegalArgumentException("Unclosed quoted SQL value or identifier");
+    }
+
+    /** Split scaffold-style seed SQL, preserving quoted values and identifiers and stripping comments. */
+    private static List<String> sqlStatements(String sql) {
         List<String> statements = new ArrayList<>();
         StringBuilder statement = new StringBuilder();
-        boolean inString = false;
         boolean inLineComment = false;
         boolean inBlockComment = false;
         for (int i = 0; i < sql.length(); i++) {
             char c = sql.charAt(i);
             char next = i + 1 < sql.length() ? sql.charAt(i + 1) : '\0';
             if (inLineComment) {
-                if (c == '\n') {
+                if (c == '\n' || c == '\r') {
                     inLineComment = false;
                 }
             } else if (inBlockComment) {
@@ -384,43 +502,27 @@ class RequiresPermissionConsistencyTest {
                     inBlockComment = false;
                     i++;
                 }
-            } else if (inString) {
-                statement.append(c);
-                if (c == '\\' && next != '\0') {
-                    statement.append(next);
-                    i++;
-                } else if (c == '\'') {
-                    if (next == '\'') {
-                        statement.append(next);
-                        i++;
-                    } else {
-                        inString = false;
-                    }
-                }
+            } else if (isQuote(c)) {
+                int end = quotedEnd(sql, i);
+                statement.append(sql, i, end);
+                i = end - 1;
             } else if (c == '-' && next == '-') {
                 inLineComment = true;
+                statement.append(' ');
                 i++;
             } else if (c == '/' && next == '*') {
                 inBlockComment = true;
+                statement.append(' ');
                 i++;
             } else if (c == ';') {
-                addIfSysPermissionInsert(statements, statement);
+                statements.add(statement.toString());
                 statement.setLength(0);
             } else {
                 statement.append(c);
-                if (c == '\'') {
-                    inString = true;
-                }
             }
         }
-        addIfSysPermissionInsert(statements, statement);   // last statement without a trailing ';'
+        statements.add(statement.toString());   // last statement without a trailing ';'
         return statements;
-    }
-
-    private static void addIfSysPermissionInsert(List<String> statements, StringBuilder statement) {
-        if (INSERT_SYS_PERMISSION_HEAD.matcher(statement).find()) {
-            statements.add(statement.toString());
-        }
     }
 
     /**

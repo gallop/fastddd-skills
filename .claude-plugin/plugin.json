@@ -7,6 +7,7 @@
   },
   "homepage": "https://github.com/gallop/fastddd-skills#readme",
   "repository": "https://github.com/gallop/fastddd-skills",
+  "icon": "./.claude-plugin/icon.png",
   "license": "Apache-2.0",
   "keywords": [
     "fastddd",

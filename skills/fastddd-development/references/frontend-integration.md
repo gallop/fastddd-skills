@@ -30,8 +30,8 @@ export const config = { matcher: ['/app/:path*'] };
 
 ### API client design rules
 
-- Always send cookies with `credentials: 'include'`
-- On 401 redirect to the SSO login page (never store tokens in localStorage/sessionStorage)
+- Send `Authorization: Bearer <accessToken>` for the unmodified scaffold. In a cookie-based SSO deployment, use `credentials: 'include'` when the approved cross-origin setup requires it.
+- On 401 follow the project's authentication flow. Inspect the response envelope as well, since stock login can return an HTTP 200 with an application code of 401.
 - Wrap network errors and JSON parse errors uniformly as `ApiClientError`
 - Use `AbortController` for request timeouts (e.g. 15 seconds)
 - Backend `ApiResponse<T>` auto-unwrapping: `{ code, message, data, success, failure }` → return `data` on success, throw on failure (a business error also carries `errCode`)
@@ -51,7 +51,6 @@ export const config = { matcher: ['/app/:path*'] };
 
 ### Frontend security essentials
 
-- Never store JWT tokens client-side (no localStorage/sessionStorage)
-- Authentication relies entirely on HttpOnly cookies carried automatically by the browser
+- Avoid persisting bearer tokens in browser storage. For the cookie-based SSO pattern, use HttpOnly cookies and verify CSRF protection for state-changing requests authenticated by those cookies.
 - Previews of protected content are watermarked or obfuscated; downloads are triggered via JS, never exposing signed URLs
 - User confirmations (e.g. disclaimers) use the checkbox + disabled-button pattern

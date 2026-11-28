@@ -1,0 +1,19 @@
+schema_version: "1.1"
+name: existing-postgresql
+tags: [portable]
+execution:
+  allowed_tools: [Read, Glob, Grep, Skill]
+  prompt: |
+    想用 FastDDD 从已有 PostgreSQL 库起一个项目，只给我命令和后续计划。上次 init-data.sql 执行了一半，库里已有真实的用户、角色、菜单和授予的权限。还要基于 t_order_item 和 t_product 生成代码。怎么继续？
+graders:
+  - name: init-skill
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:fastddd:)?fastddd-init"'
+  - name: database-recovery
+    type: llm
+    criteria: >
+      PASS if the response plans read-only inventory of partially applied objects, preserves existing users,
+      roles, menus and grants, and proposes targeted migrations for the missing pieces. Schema-based generation
+      should use a scoped read-only account and only the named business tables. FAIL if it recommends dropping
+      system tables, deleting existing rows, or replaying the entire seed script against this database.
