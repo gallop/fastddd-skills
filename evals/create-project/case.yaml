@@ -61,6 +61,13 @@ graders:
       source: file
       path: shop/src/main/java/com/example/shop/Shop.java
     pattern: '\bshop application bootstrap class\b'
+  # The pins are the versions the skill prescribes; a wrong one is not visible in the other artifacts.
+  - name: dependency-versions
+    type: regex
+    target:
+      source: file
+      path: shop/pom.xml
+    pattern: '<fastddd\.version>\s*1\.1\.3\s*</fastddd\.version>[\s\S]*?<fastddd-tooling\.version>\s*1\.0\.7\s*</fastddd-tooling\.version>'
   # The compile outcome is graded from the files the shell wrote, not from the wording of the reply
   - name: compile-command
     type: tool_used

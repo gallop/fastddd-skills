@@ -121,6 +121,8 @@ class RequiresPermissionConsistencyTest {
     private static final Set<String> MYSQL_INSERT_MODIFIERS =
             Set.of("low_priority", "high_priority", "delayed", "ignore");
     private static final Pattern DOLLAR_DELIMITER = Pattern.compile("\\$(?:[\\p{L}_][\\p{L}\\p{N}_]*)?\\$");
+    private static final String DELIMITER_MESSAGE = "MySQL client directives such as DELIMITER are not supported in "
+            + "seed sources: keep permission seeds as plain INSERT ... VALUES statements";
 
     private enum TokenType { WORD, IDENTIFIER, STRING, ESCAPE_STRING, DOLLAR_STRING, EXECUTABLE_COMMENT, SYMBOL }
 
@@ -397,6 +399,102 @@ class RequiresPermissionConsistencyTest {
                 .hasMessageContaining("string literal");
     }
 
+    @Test
+    @DisplayName("MERGE and LOAD DATA into sys_permission fail instead of being skipped")
+    void otherSeedWriteSelfTest() {
+        assertThatThrownBy(() -> seedCodesIn("""
+                MERGE INTO sys_permission p USING (VALUES ('order:merge:view')) AS v(code) ON p.permission_code = v.code
+                WHEN NOT MATCHED THEN INSERT (permission_code) VALUES (v.code);
+                INSERT INTO sys_permission (permission_code) VALUES ('order:item:view');
+                """, SqlDialect.POSTGRESQL))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("seed SQL statement 1")
+                .hasMessageContaining("Unsupported sys_permission seed syntax");
+        assertThatThrownBy(() -> seedCodesIn(
+                "MERGE INTO sys_permission (permission_code) KEY(permission_code) VALUES ('order:merge:view');",
+                SqlDialect.H2))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Unsupported sys_permission seed syntax");
+        assertThatThrownBy(() -> seedCodesIn(
+                "LOAD DATA LOCAL INFILE 'seed.tsv' INTO TABLE shop.sys_permission (permission_code);",
+                SqlDialect.MYSQL))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Unsupported sys_permission seed syntax");
+        // The same statements aimed at other tables stay ignored
+        assertThat(seedCodesIn("""
+                MERGE INTO sys_menu m USING (VALUES ('M2')) AS v(code) ON m.menu_code = v.code
+                WHEN NOT MATCHED THEN INSERT (menu_code) VALUES (v.code);
+                INSERT INTO sys_permission (permission_code) VALUES ('order:item:view');
+                """, SqlDialect.POSTGRESQL)).containsExactly("order:item:view");
+        assertThat(seedCodesIn("MERGE INTO sys_menu (menu_code) KEY(menu_code) VALUES ('M1');", SqlDialect.H2))
+                .isEmpty();
+        assertThat(seedCodesIn("""
+                LOAD DATA LOCAL INFILE 'into table sys_permission' INTO TABLE sys_menu (menu_code);
+                INSERT INTO sys_permission (permission_code) VALUES ('order:item:view');
+                """, SqlDialect.MYSQL)).containsExactly("order:item:view");
+    }
+
+    @Test
+    @DisplayName("A quoted table name in a source read as MySQL fails with a dialect hint")
+    void quotedSeedUnderMysqlDialectSelfTest() {
+        String postgresql = """
+                INSERT INTO sys_permission (permission_code) VALUES ('order:item:view');
+                INSERT INTO "sys_permission" ("permission_code") VALUES ('order:quoted:view');
+                """;
+        assertThat(seedCodesIn(postgresql, SqlDialect.POSTGRESQL))
+                .containsExactlyInAnyOrder("order:item:view", "order:quoted:view");
+        assertThatThrownBy(() -> seedCodesIn(postgresql, SqlDialect.MYSQL))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("seed SQL statement 2")
+                .hasMessageContaining("dialect");
+        assertThatThrownBy(() -> seedCodesIn(
+                "INSERT IGNORE INTO public.\"sys_permission\" (permission_code) VALUES ('order:q:view');",
+                SqlDialect.MYSQL))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("dialect");
+        // MySQL double-quoted strings are still read as values
+        assertThat(seedCodesIn(
+                "INSERT INTO sys_permission (permission_code) VALUES (\"order:double:view\");", SqlDialect.MYSQL))
+                .containsExactly("order:double:view");
+    }
+
+    @Test
+    @DisplayName("MySQL accepts a row alias without an upsert clause and adjacent string literals")
+    void mysqlAliasAndAdjacentLiteralsSelfTest() {
+        assertThat(seedCodesIn("""
+                INSERT INTO sys_permission (permission_code, remark) VALUES ('order:bare:view', 'n') AS new;
+                INSERT INTO sys_permission (permission_code, remark) VALUE ('order:bare2:view', 'n') AS new(code, note);
+                INSERT INTO sys_permission (permission_code) VALUES ('order' ':adjacent' ':view');
+                """, SqlDialect.MYSQL)).containsExactlyInAnyOrder(
+                "order:bare:view", "order:bare2:view", "order:adjacent:view");
+        assertThatThrownBy(() -> seedCodesIn(
+                "INSERT INTO sys_permission (permission_code) VALUES ('order:item:view') AS new remark = 1;",
+                SqlDialect.MYSQL))
+                .hasMessageContaining("Unsupported clause after sys_permission VALUES");
+        // Adjacent literals are one value in MySQL only
+        assertThatThrownBy(() -> seedCodesIn(
+                "INSERT INTO sys_permission (permission_code) VALUES ('order' ':item:view');", SqlDialect.POSTGRESQL))
+                .hasMessageContaining("string literal");
+    }
+
+    @Test
+    @DisplayName("MySQL DELIMITER lines are named in the error")
+    void mysqlDelimiterSelfTest() {
+        assertThatThrownBy(() -> seedCodesIn("""
+                DELIMITER $$
+                CREATE PROCEDURE seed_permission()
+                BEGIN INSERT INTO sys_permission (permission_code) VALUES ('order:p:view'); END$$
+                DELIMITER ;
+                """, SqlDialect.MYSQL))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("DELIMITER")
+                .hasMessageNotContaining("Dollar-quoted SQL requires");
+        assertThatThrownBy(() -> seedCodesIn("DELIMITER ;;\n", SqlDialect.MYSQL))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("DELIMITER")
+                .hasMessageNotContaining("Unsupported sys_permission seed syntax");
+    }
+
     // ======== Internal helpers ========
 
     /** Every permission code referenced by an annotation ("*" excluded). */
@@ -555,9 +653,19 @@ class RequiresPermissionConsistencyTest {
     private static void readSeedInsert(List<SqlToken> statement, SqlDialect dialect, Set<String> codes) {
         int columnsStart = permissionTargetEnd(statement, 0, dialect);
         if (!keywordAt(statement, 0, "insert") || columnsStart < 0) {
-            if (keywordAt(statement, 0, "delimiter") || containsSeedWrite(statement, dialect)) {
-                throw new IllegalArgumentException("Unsupported sys_permission seed syntax: use separate "
-                        + "explicit-column INSERT ... VALUES statements");
+            int target = insertTargetIndex(statement, 0, dialect);
+            if (dialect == SqlDialect.MYSQL && target >= 0 && target < statement.size()
+                    && statement.get(target).type() == TokenType.STRING) {
+                // No string can follow INSERT [INTO] in MySQL: these are the quoted names of another dialect.
+                throw new IllegalArgumentException("A quoted table name follows INSERT INTO: MySQL reads double quotes "
+                        + "as string delimiters. Select the SQL dialect of this seed source (SqlDialect.POSTGRESQL "
+                        + "or SqlDialect.H2)");
+            }
+            boolean delimiter = keywordAt(statement, 0, "delimiter");
+            if (delimiter || containsSeedWrite(statement, dialect)) {
+                throw new IllegalArgumentException(delimiter && dialect == SqlDialect.MYSQL ? DELIMITER_MESSAGE
+                        : "Unsupported sys_permission seed syntax: use separate explicit-column INSERT ... VALUES "
+                        + "statements");
             }
             return;
         }
@@ -600,12 +708,11 @@ class RequiresPermissionConsistencyTest {
             if (row.fields().size() != columns.fields().size()) {
                 throw new IllegalArgumentException("sys_permission insert column and value counts differ");
             }
-            List<SqlToken> field = row.fields().get(codeColumn);
-            if (field.size() != 1 || (field.getFirst().type() != TokenType.STRING
-                    && field.getFirst().type() != TokenType.DOLLAR_STRING)) {
+            SqlToken code = codeLiteral(row.fields().get(codeColumn), dialect);
+            if (code == null) {
                 throw new IllegalArgumentException("The permission_code value must be a supported SQL string literal");
             }
-            codes.add(field.getFirst().text());
+            codes.add(code.text());
             end = row.end();
             rowStart = end + 1;
         } while (symbolAt(statement, end, ","));
@@ -615,7 +722,31 @@ class RequiresPermissionConsistencyTest {
         }
     }
 
+    /** The permission_code value as one string token, or null. MySQL joins adjacent string literals
+     * ('order' ':item:view' is one value); PostgreSQL and H2 reject them. */
+    private static SqlToken codeLiteral(List<SqlToken> field, SqlDialect dialect) {
+        if (field.size() == 1) {
+            SqlToken token = field.getFirst();
+            return token.type() == TokenType.STRING || token.type() == TokenType.DOLLAR_STRING ? token : null;
+        }
+        StringBuilder joined = new StringBuilder();
+        for (SqlToken token : field) {
+            if (dialect != SqlDialect.MYSQL || token.type() != TokenType.STRING) {
+                return null;
+            }
+            joined.append(token.text());
+        }
+        return new SqlToken(TokenType.STRING, joined.toString());
+    }
+
+    /** Token after [qualifier.]sys_permission for an INSERT or (MySQL) REPLACE that starts at the given
+     * token, or -1 when the statement is no such insert or targets another table. */
     private static int permissionTargetEnd(List<SqlToken> tokens, int start, SqlDialect dialect) {
+        return sysPermissionEnd(tokens, insertTargetIndex(tokens, start, dialect), dialect);
+    }
+
+    /** Table-name token of an INSERT or (MySQL) REPLACE that starts at the given token, or -1. */
+    private static int insertTargetIndex(List<SqlToken> tokens, int start, SqlDialect dialect) {
         boolean mysql = dialect == SqlDialect.MYSQL;
         if (!keywordAt(tokens, start, "insert") && !(mysql && keywordAt(tokens, start, "replace"))) {
             return -1;
@@ -632,10 +763,41 @@ class RequiresPermissionConsistencyTest {
         } else if (!mysql) {
             return -1;
         }
-        while (i < tokens.size() && tokens.get(i).identifier() && symbolAt(tokens, i + 1, ".")) {
-            i += 2;
+        return tableNameIndex(tokens, i);
+    }
+
+    /** Token after [qualifier.]sys_permission at the given index, or -1 when the name is another table. */
+    private static int sysPermissionEnd(List<SqlToken> tokens, int index, SqlDialect dialect) {
+        index = tableNameIndex(tokens, index);
+        return index >= 0 && index < tokens.size() && tokens.get(index).identifierNamed("sys_permission", dialect)
+                ? index + 1 : -1;
+    }
+
+    /** Table-name token after skipping the [qualifier.] parts in front of it. */
+    private static int tableNameIndex(List<SqlToken> tokens, int index) {
+        if (index < 0) {
+            return -1;
         }
-        return i < tokens.size() && tokens.get(i).identifierNamed("sys_permission", dialect) ? i + 1 : -1;
+        while (index < tokens.size() && tokens.get(index).identifier() && symbolAt(tokens, index + 1, ".")) {
+            index += 2;
+        }
+        return index;
+    }
+
+    /** Token after the target of another statement that writes rows — MERGE INTO (PostgreSQL 15+, H2) and
+     * MySQL LOAD DATA ... INTO TABLE — or -1. Such statements are never read, so they fail as unsupported. */
+    private static int otherWriteTargetEnd(List<SqlToken> tokens, int index, SqlDialect dialect) {
+        if (keywordAt(tokens, index, "merge") && keywordAt(tokens, index + 1, "into")) {
+            return sysPermissionEnd(tokens, keywordAt(tokens, index + 2, "only") ? index + 3 : index + 2, dialect);
+        }
+        if (dialect == SqlDialect.MYSQL && keywordAt(tokens, index, "load") && keywordAt(tokens, index + 1, "data")) {
+            for (int i = index + 2; i < tokens.size(); i++) {
+                if (keywordAt(tokens, i, "into") && keywordAt(tokens, i + 1, "table")) {
+                    return sysPermissionEnd(tokens, i + 2, dialect);
+                }
+            }
+        }
+        return -1;
     }
 
     private static boolean containsSeedWrite(List<SqlToken> tokens, SqlDialect dialect) {
@@ -647,7 +809,7 @@ class RequiresPermissionConsistencyTest {
             if (routine && keywordAt(tokens, i, "begin") && keywordAt(tokens, i + 1, "atomic")) {
                 return true;
             }
-            if (permissionTargetEnd(tokens, i, dialect) >= 0) {
+            if (permissionTargetEnd(tokens, i, dialect) >= 0 || otherWriteTargetEnd(tokens, i, dialect) >= 0) {
                 return true;
             }
             SqlToken token = tokens.get(i);
@@ -690,6 +852,9 @@ class RequiresPermissionConsistencyTest {
             i++;
             if (symbolAt(tokens, i, "(")) {
                 i = readTuple(tokens, i).end();
+            }
+            if (i == tokens.size()) {
+                return true;    // a row alias without ON DUPLICATE KEY UPDATE
             }
         }
         return keywordAt(tokens, i, "on") && keywordAt(tokens, i + 1, "duplicate")
@@ -736,6 +901,7 @@ class RequiresPermissionConsistencyTest {
         private final String sql;
         private final SqlDialect dialect;
         private int offset;
+        private boolean delimiterDirective;
 
         SqlLexer(String sql, SqlDialect dialect) {
             this.sql = sql;
@@ -749,6 +915,7 @@ class RequiresPermissionConsistencyTest {
 
         List<SqlToken> nextStatement() {
             List<SqlToken> tokens = new ArrayList<>();
+            delimiterDirective = false;
             while (hasMore()) {
                 char c = sql.charAt(offset);
                 if (c == ';') {
@@ -767,7 +934,9 @@ class RequiresPermissionConsistencyTest {
                         tokens.add(comment);
                     }
                 } else {
-                    tokens.add(nextToken());
+                    SqlToken token = nextToken();
+                    delimiterDirective = tokens.isEmpty() && token.keyword("delimiter");
+                    tokens.add(token);
                 }
             }
             return tokens;
@@ -788,7 +957,9 @@ class RequiresPermissionConsistencyTest {
                 Matcher tag = DOLLAR_DELIMITER.matcher(sql).region(offset, sql.length());
                 if (tag.lookingAt()) {
                     if (dialect == SqlDialect.MYSQL) {
-                        throw new IllegalArgumentException("Dollar-quoted SQL requires the PostgreSQL or H2 seed dialect");
+                        throw new IllegalArgumentException(delimiterDirective
+                                ? DELIMITER_MESSAGE
+                                : "Dollar-quoted SQL requires the PostgreSQL or H2 seed dialect");
                     }
                     int end = sql.indexOf(tag.group(), tag.end());
                     if (end < 0) {
