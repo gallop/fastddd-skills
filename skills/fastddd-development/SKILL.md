@@ -39,6 +39,7 @@ Read the effective Maven module and framework version, then inspect the matching
 - [Framework API](references/framework-api.md) — exceptions, typed IDs, `BasePO`, `IdCodec`, response envelope.
 - [Cross-aggregate patterns](references/cross-aggregate-patterns.md) — queries, transaction boundaries, BFF and durable orchestration.
 - [Security and permissions](references/security-and-permissions.md) — startup SPIs, filter-chain variants, authorization, seeds and smoke tests.
+- [Local password login](references/local-rbac-login.md) — when asked to implement local login against the scaffold RBAC tables, apply the tested Java template and run its integration test.
 - [External integrations](references/external-integrations.md) — webhooks, external calls and optional services.
 - [Frontend integration](references/frontend-integration.md) — response contracts and project-specific SSO flows.
 - [Review checklists](references/review-checklists.md) — REV-001 through REV-016, selected according to the identified layout and change.

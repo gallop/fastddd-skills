@@ -435,6 +435,33 @@ class RequiresPermissionConsistencyTest {
     }
 
     @Test
+    @DisplayName("PostgreSQL COPY rows cannot be mistaken for permission seed statements")
+    void postgresqlCopySelfTest() {
+        String seed = "INSERT INTO sys_permission (permission_code) VALUES ('order:item:view');\n";
+        assertThatThrownBy(() -> seedCodesIn(seed + """
+                COPY public.import_notes (note) FROM STDIN;
+                INSERT INTO sys_permission (permission_code) VALUES ('order:item:copied-note');
+                \\.
+                """, SqlDialect.POSTGRESQL))
+                .hasMessageContaining("seed SQL statement 2")
+                .hasMessageContaining("COPY FROM STDIN");
+        for (String copy : List.of(
+                "COPY public.sys_permission (permission_code) FROM STDIN;\norder:item:copy\n\\.\n",
+                "COPY public.sys_permission FROM 'permissions.tsv';")) {
+            assertThatThrownBy(() -> seedCodesIn(seed + copy, SqlDialect.POSTGRESQL))
+                    .hasMessageContaining("seed SQL statement 2")
+                    .hasMessageContaining("COPY FROM into sys_permission");
+        }
+        assertThatThrownBy(() -> seedCodesIn(seed + "\\copy import_notes (note) FROM STDIN\n", SqlDialect.POSTGRESQL))
+                .hasMessageContaining("psql \\copy");
+        assertThat(seedCodesIn(seed + """
+                COPY sys_permission TO STDOUT;
+                COPY (SELECT permission_code FROM sys_permission) TO STDOUT;
+                COPY public.import_notes FROM 'notes.tsv';
+                """, SqlDialect.POSTGRESQL)).containsExactly("order:item:view");
+    }
+
+    @Test
     @DisplayName("A quoted table name in a source read as MySQL fails with a dialect hint")
     void quotedSeedUnderMysqlDialectSelfTest() {
         String postgresql = """
@@ -471,7 +498,11 @@ class RequiresPermissionConsistencyTest {
                 "INSERT INTO sys_permission (permission_code) VALUES ('order:item:view') AS new remark = 1;",
                 SqlDialect.MYSQL))
                 .hasMessageContaining("Unsupported clause after sys_permission VALUES");
-        // Adjacent literals are one value in MySQL only
+        assertThatThrownBy(() -> seedCodesIn(
+                "INSERT INTO sys_permission (permission_code) VALUES ('order:item:view') next_row;",
+                SqlDialect.MYSQL))
+                .hasMessageContaining("Unsupported clause after sys_permission VALUES");
+        // Same-line adjacent literals are accepted by MySQL but are not valid PostgreSQL syntax.
         assertThatThrownBy(() -> seedCodesIn(
                 "INSERT INTO sys_permission (permission_code) VALUES ('order' ':item:view');", SqlDialect.POSTGRESQL))
                 .hasMessageContaining("string literal");
@@ -651,6 +682,9 @@ class RequiresPermissionConsistencyTest {
     }
 
     private static void readSeedInsert(List<SqlToken> statement, SqlDialect dialect, Set<String> codes) {
+        if (dialect == SqlDialect.POSTGRESQL) {
+            rejectUnsupportedPostgresCopy(statement);
+        }
         int columnsStart = permissionTargetEnd(statement, 0, dialect);
         if (!keywordAt(statement, 0, "insert") || columnsStart < 0) {
             int target = insertTargetIndex(statement, 0, dialect);
@@ -722,8 +756,8 @@ class RequiresPermissionConsistencyTest {
         }
     }
 
-    /** The permission_code value as one string token, or null. MySQL joins adjacent string literals
-     * ('order' ':item:view' is one value); PostgreSQL and H2 reject them. */
+    /** The permission_code value as one string token, or null. MySQL joins adjacent string literals.
+     * PostgreSQL newline-separated literal continuations are outside this reader's supported subset. */
     private static SqlToken codeLiteral(List<SqlToken> field, SqlDialect dialect) {
         if (field.size() == 1) {
             SqlToken token = field.getFirst();
@@ -782,6 +816,33 @@ class RequiresPermissionConsistencyTest {
             index += 2;
         }
         return index;
+    }
+
+    private static void rejectUnsupportedPostgresCopy(List<SqlToken> tokens) {
+        if (symbolAt(tokens, 0, "\\") && keywordAt(tokens, 1, "copy")) {
+            throw new IllegalArgumentException("psql \\copy is not supported in seed sources");
+        }
+        if (!keywordAt(tokens, 0, "copy")) {
+            return;
+        }
+        int table = tableNameIndex(tokens, 1);
+        if (table >= tokens.size() || !tokens.get(table).identifier()) {
+            return;    // Query form: COPY (SELECT ...) TO ...
+        }
+        int direction = table + 1;
+        if (symbolAt(tokens, direction, "(")) {
+            direction = readTuple(tokens, direction).end();
+        }
+        if (keywordAt(tokens, direction, "from")) {
+            if (tokens.get(table).identifierNamed("sys_permission", SqlDialect.POSTGRESQL)) {
+                throw new IllegalArgumentException("COPY FROM into sys_permission is not supported: "
+                        + "use explicit-column INSERT ... VALUES or a database-backed check");
+            }
+            if (keywordAt(tokens, direction + 1, "stdin")) {
+                throw new IllegalArgumentException("COPY FROM STDIN is not supported in seed sources: "
+                        + "keep inline COPY data in a separate file");
+            }
+        }
     }
 
     /** Token after the target of another statement that writes rows — MERGE INTO (PostgreSQL 15+, H2) and
@@ -843,9 +904,10 @@ class RequiresPermissionConsistencyTest {
             return false;
         }
         if (!keywordAt(tokens, i, "on")) {
-            if (keywordAt(tokens, i, "as")) {
-                i++;
+            if (!keywordAt(tokens, i, "as")) {
+                return false;
             }
+            i++;
             if (i >= tokens.size() || !tokens.get(i).identifier()) {
                 return false;
             }

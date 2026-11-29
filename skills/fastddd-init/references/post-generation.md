@@ -4,6 +4,8 @@ Read the sections relevant to the selected capability or runtime error. The exam
 
 ## Security (`init.enableSecurity=true`)
 
+For a request to implement working local username/password login, use the [local RBAC template and integration test](../../fastddd-development/references/local-rbac-login.md) from `fastddd-development`.
+
 Complete the [database setup](database-setup.md) for the target environment and configure the three login prerequisites below.
 
 - **`JWT_SECRET`**: `fastddd.security.jwt.secret` is `${JWT_SECRET}` with no default. It must be at least 64 UTF-8 bytes of random data (`openssl rand -hex 48`) and must not contain placeholder words such as `example`, `dummy` or `changeme` — the framework refuses to start otherwise (the FAQ decodes the messages).

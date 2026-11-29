@@ -38,6 +38,7 @@ Version 1.0.7 can warn that 1.1.3 is absent from the bundled compatibility matri
    ```
 
 4. For actual generation, check the generated layout and run `mvn compile` from the project directory. Compilation confirms the scaffold builds. Startup, login, API docs and event delivery are separate checks. Apply only the database and capability steps needed for the user's outcome and authorized target.
+   - When the request includes working local username/password login, enable Security and apply the [tested local RBAC template and smoke test](../fastddd-development/references/local-rbac-login.md) after generation. When the request only enables the module, use the generated SPI skeleton and report the remaining login prerequisites.
 5. Record the actual Framework/Tooling versions, ANEMIC or RICH layout, base package, contexts/tables, active profile, enabled modules and any pending smoke checks for `fastddd-development`. Existing-table generation can produce flat CQRS packages, while `init-project` RICH uses four layers per context. Keep one shape per aggregate.
 
 ## References
