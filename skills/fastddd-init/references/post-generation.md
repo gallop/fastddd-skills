@@ -82,7 +82,7 @@ On PowerShell quote each `-D` argument. Keep `-Dfastddd-framework.version=1.1.3`
 
 **`init-data.sql` fails with `ERROR: type "idx_user_id" does not exist` (PostgreSQL) or `Index "IDX_ROLE_ID" already exists` (H2)** — follow the [dialect fixes and recovery workflow](database-setup.md), including an inventory of objects committed before a partial failure.
 
-**A second run of `init-data.sql` (PostgreSQL) stops with `duplicate key value violates unique constraint "sys_role_role_name_key"`** — the first run had already created tables and, depending on the client, part of the seed rows, and the PostgreSQL seeds are plain `INSERT`s. Do not delete rows on a database that holds real data: follow the [recovery workflow](database-setup.md) and complete only what is missing.
+**A second run of `init-data.sql` (PostgreSQL) stops with `duplicate key value violates unique constraint "sys_role_role_name_key"`** — a role row already exists and the generated PostgreSQL seed uses plain `INSERT`s. Check whether the first run committed changes, match existing rows by their business keys, and follow the [targeted recovery workflow](database-setup.md).
 
 **`sys_audit_log` stays empty; the log shows `审计日志入库失败，fallback到日志输出`** — the table cannot take the row: `Data too long for column 'method'` means `method` is still `VARCHAR(10)`; on PostgreSQL `column "success" is of type smallint but expression is of type boolean` means `success` is still `SMALLINT`. See the audit DDL in [database setup](database-setup.md#fresh-database-setup).
 
@@ -90,7 +90,7 @@ On PowerShell quote each `-D` argument. Keep `-Dfastddd-framework.version=1.1.3`
 
 **The API documentation shows no endpoints** — Swagger UI: `Failed to load API definition` (`Fetch error response status is 500`), `Unable to render this definition` (`… does not specify a valid version field`) or `No operations defined in spec!`; knife4j: `Knife4j文档请求异常`. Three defects of the project as generated, each with its change: the missing `spring-security-core` dependency (security off only), `ApiDocsConfig.java`, and `fastddd.web.openapi.enabled: false`. With the response wrapper on (`fastddd.web.response-wrapper.enabled: true`) Swagger UI shows its built-in `Swagger Petstore` example instead, and `ResponseWrapperConfig.java` is the fourth change — [the API documentation reference](api-documentation.md).
 
-**`/swagger-ui.html` (or the `/doc.html` address from the generated `README.md`) answers 401 or shows a blank page** — security is on and the address is not in the public list; the page that is public is `/swagger-ui/index.html`. To open the others, add `/swagger-ui.html` and `/webjars/**` to `fastddd.security.http.permit-all-paths` — together with every default entry, because the property replaces the list; the [documentation reference](api-documentation.md#security-on-the-addresses) has the block and where it goes.
+**`/swagger-ui.html` (or the `/doc.html` address from the generated `README.md`) answers 401 or shows a blank page** — security is on and the address is not in the public list; the page that is public is `/swagger-ui/index.html`. In the intended development profile, add `/swagger-ui.html` and `/webjars/**` to its effective allowlist. Keep the existing entries because the property replaces the list. See the [documentation reference](api-documentation.md#security-on-the-addresses).
 
 **An address that does not exist answers HTTP 500 `系统内部错误` instead of 404** — every request that gets past authentication and finds no handler does; check the path first.
 

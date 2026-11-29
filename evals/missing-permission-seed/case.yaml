@@ -9,7 +9,6 @@ graders:
   - name: development-skill
     type: tool_used
     tool: Skill
-    arm: both
     input_match: '"skill"\s*:\s*"(?:fastddd:)?fastddd-development"'
   - name: seed-contract
     type: llm

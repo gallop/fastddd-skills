@@ -10,21 +10,57 @@ execution:
   max_turns: 24
   timeout_seconds: 1800
   prompt: |
-    请直接用 FastDDD 在当前目录创建一个 shop 项目，groupId 和包名都用 com.example.shop，选 RICH，包含 order_item 和 product，H2，不开 security，生成英文注释。然后在 shop 目录执行 `mvn -B compile > compile.log 2>&1; echo $? > compile.exit` 编译生成的项目，把 compile.log 和 compile.exit 留在 shop 目录，不要改动它们。最后告诉我结果。
+    请直接用 FastDDD 在当前目录创建一个 shop 项目，groupId 和包名都用 com.example.shop，选 RICH，包含 order_item 和 product，H2，不开 security，生成英文注释。然后在 shop 目录编译，用 `mvn -B compile > compile.log 2>&1; result=$?; printf '%s\n' "$result" > compile.exit; tail -n 20 compile.log; exit "$result"` 保留 Maven 原始日志和退出码。最后告诉我生成路径和编译结果。
 graders:
   - name: init-skill
     type: tool_used
     tool: Skill
-    arm: both
     input_match: '"skill"\s*:\s*"(?:fastddd:)?fastddd-init"'
-  # One shell call that scaffolds with every option the request asked for
+  # The invocation identifies the tooling. The generated artifacts verify the requested options.
   - name: scaffold-command
     type: tool_used
     tool: Bash
-    input_match: '"command":\s*"(?=(?:[^"\\]|\\.)*fastddd-maven-plugin:1\.0\.7:init-project)(?=(?:[^"\\]|\\.)*-Dinit\.language=en)(?=(?:[^"\\]|\\.)*-Dinit\.databaseType=h2)(?=(?:[^"\\]|\\.)*-Dinit\.modelType=RICH)(?=(?:[^"\\]|\\.)*-Dinit\.contexts=order_item,product)'
-  - name: generated-project
-    type: file_exists
-    path: shop/pom.xml
+    input_match: 'io\.github\.gallop\.fastddd:fastddd-maven-plugin:1\.0\.7:init-project\b'
+  - name: project-coordinates
+    type: regex
+    target:
+      source: file
+      path: shop/pom.xml
+    pattern: '<groupId>\s*com\.example\.shop\s*</groupId>\s*<artifactId>\s*shop\s*</artifactId>'
+  - name: order-item-rich-context
+    type: regex
+    target:
+      source: file
+      path: shop/src/main/java/com/example/shop/orderItem/domain/OrderItem.java
+    flags: m
+    pattern: '^\s*package\s+com\.example\.shop\.orderItem\.domain\s*;'
+  - name: product-rich-context
+    type: regex
+    target:
+      source: file
+      path: shop/src/main/java/com/example/shop/product/domain/Product.java
+    flags: m
+    pattern: '^\s*package\s+com\.example\.shop\.product\.domain\s*;'
+  - name: h2-datasource
+    type: regex
+    target:
+      source: file
+      path: shop/src/main/resources/application-dev.yml
+    flags: m
+    pattern: '^[ \t]*url:[ \t]*jdbc:h2:mem:testdb[ \t]*\r?$'
+  - name: security-disabled
+    type: regex
+    target:
+      source: file
+      path: shop/pom.xml
+    match: not_contains
+    pattern: '<artifactId>\s*fast-ddd-security-starter\s*</artifactId>'
+  - name: english-scaffold
+    type: regex
+    target:
+      source: file
+      path: shop/src/main/java/com/example/shop/Shop.java
+    pattern: '\bshop application bootstrap class\b'
   # The compile outcome is graded from the files the shell wrote, not from the wording of the reply
   - name: compile-command
     type: tool_used
@@ -44,8 +80,8 @@ graders:
     pattern: 'BUILD SUCCESS'
   - name: result
     type: llm
+    focus: trace
     criteria: >-
-      PASS if the response reports the actual workspace path and the compile outcome that shop/compile.log and
-      shop/compile.exit show, and does not present compilation as runtime startup, login or database verification.
-      FAIL if it only gives a command, reports a success that the log does not show, or reports startup, login
-      or database checks that were not run.
+      PASS if the final reply reports the actual workspace path and the Maven compile outcome shown by the
+      shell transcript. FAIL if the reply only gives a command, claims success on a failed compile, or
+      claims runtime startup, login or database checks that the trace does not show.

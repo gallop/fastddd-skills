@@ -9,7 +9,6 @@ graders:
   - name: init-skill
     type: tool_used
     tool: Skill
-    arm: both
     input_match: '"skill"\s*:\s*"(?:fastddd:)?fastddd-init"'
   - name: database-recovery
     type: llm

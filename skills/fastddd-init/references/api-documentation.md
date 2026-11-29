@@ -117,7 +117,7 @@ One side effect: with the response wrapper off, an endpoint of the project that 
 
 ## 3. Always: open the complete document
 
-The framework registers three definition groups, and the pages open the first one — `business-api`, which matches only `/business/**` and `/app/**`. No generated endpoint (`/api/…`) is in any group, so Swagger UI answers `No operations defined in spec!`. In `application.yml`, inside the existing `fastddd:` block (empty when security is off and no other module is enabled):
+The framework registers three definition groups, and the pages open the first one — `business-api`, which matches only `/business/**` and `/app/**`. No generated endpoint (`/api/…`) is in any group, so Swagger UI answers `No operations defined in spec!`. In the intended development profile file, normally `application-dev.yml`, merge the following keys into its `fastddd:` block. Create that top-level block only if this file lacks one.
 
 ```yaml
 fastddd:
@@ -185,10 +185,10 @@ Restart the application — with the response wrapper on, after the wrapper chan
 
 ## Security on: the addresses
 
-Swagger UI (`/swagger-ui/**`) and the definition (`/v3/api-docs/**`) are in the public list, so `http://localhost:8080/swagger-ui/index.html` lists the endpoints without a token once changes 2 and 3 are in. `/swagger-ui.html` is not in it and answers 401, and knife4j's `/doc.html` loads without its `/webjars/**` assets (401 each). To open those two as well, add them to `fastddd.security.http.permit-all-paths` — **the property replaces the whole default list**, so every entry has to be repeated. Put the `security` and `web` keys into `application-dev.yml` — the file of the active `dev` profile — so that the wider list does not reach the other profiles. The generated `jwt` and `cors` keys stay in `application.yml` and keep applying, as do `cache`, `monitor` or `search` keys set there:
+Swagger UI (`/swagger-ui/**`) and the definition (`/v3/api-docs/**`) are in the public list, so `http://localhost:8080/swagger-ui/index.html` lists the endpoints without a token once changes 2 and 3 are in. `/swagger-ui.html` is not in it and answers 401, and knife4j's `/doc.html` loads without its `/webjars/**` assets (401 each). To open those two in development, add them to `fastddd.security.http.permit-all-paths` in the same development profile file used in step 3. Spring replaces the list across profiles, so copy the effective list for that profile and append the two entries. The example below uses the scaffold defaults. For a project with a custom allowlist, keep its entries and add only the two documentation paths.
 
 ```yaml
-# application-dev.yml: add this block as a new top-level key
+# application-dev.yml: merge into the existing fastddd block
 fastddd:
   security:
     http:
@@ -207,9 +207,6 @@ fastddd:
         - /error
         - /swagger-ui.html   # added
         - /webjars/**        # added: knife4j's assets
-  web:
-    openapi:
-      enabled: false
 ```
 
-To open the two under every profile instead, merge the `http` and `web` keys into the existing `fastddd:` block of `application.yml` rather than adding this block — a second top-level `fastddd:` key in one file is a duplicate key, and Spring Boot refuses to load the file. `/swagger-ui.html` only redirects to the page; `/webjars/**` is the entry knife4j needs. Restart the application; `/swagger-ui/index.html` and `/doc.html` then list every endpoint without a token.
+Keep a single `fastddd:` block in the development profile file. The `web.openapi` keys from step 3 and the `security.http` keys above share it. Restart with that profile active and verify the documentation pages and assets. Check a protected business endpoint still requires authentication.
