@@ -50,15 +50,25 @@ class LocalRbacSmokeTest {
 
     @DynamicPropertySource
     static void isolatedDatabase(DynamicPropertyRegistry registry) {
-        String database = "jdbc:h2:mem:local_rbac_" + UUID.randomUUID() + ";MODE=MySQL";
+        // An isolated in-memory H2 database by default. RBAC_JDBC_URL (with RBAC_JDBC_DRIVER, RBAC_DB_USER and
+        // RBAC_DB_PASSWORD) selects an isolated, empty database of the deployment engine instead.
+        String engineUrl = System.getenv("RBAC_JDBC_URL");
+        if (engineUrl != null && engineUrl.isBlank()) {
+            // Never report a deployment-engine run that silently fell back to H2.
+            throw new IllegalStateException(
+                    "RBAC_JDBC_URL is set but empty: unset it to run on the in-memory H2 database");
+        }
+        boolean engineDatabase = engineUrl != null;
+        String database = engineDatabase ? engineUrl : "jdbc:h2:mem:local_rbac_" + UUID.randomUUID() + ";MODE=MySQL";
         byte[] random = new byte[48];
         new SecureRandom().nextBytes(random);
         String secret = HexFormat.of().formatHex(random);
         registry.add("fastddd.security.jwt.secret", () -> secret);
         registry.add("spring.datasource.url", () -> database);
-        registry.add("spring.datasource.driver-class-name", () -> "org.h2.Driver");
-        registry.add("spring.datasource.username", () -> "sa");
-        registry.add("spring.datasource.password", () -> "");
+        registry.add("spring.datasource.driver-class-name",
+                () -> engineDatabase ? System.getenv("RBAC_JDBC_DRIVER") : "org.h2.Driver");
+        registry.add("spring.datasource.username", () -> engineDatabase ? System.getenv("RBAC_DB_USER") : "sa");
+        registry.add("spring.datasource.password", () -> engineDatabase ? System.getenv("RBAC_DB_PASSWORD") : "");
         registry.add("spring.sql.init.mode", () -> "always");
         registry.add("spring.sql.init.schema-locations", () -> "classpath:init-data.sql");
     }
