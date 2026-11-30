@@ -99,6 +99,8 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
 
 技能按以上版本验证过：用 Maven Central 上的插件生成的项目可以编译，权限一致性测试模板在其中实跑过；`init-data.sql`、登录、响应格式、领域事件、Outbox、审计日志、`generate-code`、`generate-doc` 这些生成后的步骤，也在该项目里对着 MySQL 8.0 和 PostgreSQL 17 实跑过。两个接口文档页面用真实浏览器打开过：生成后的原样，以及按 `fastddd-init` skill 所述修改之后。
 
+本地用户名密码登录另外在 H2 上跑过；以上验证都在 Windows 11 上完成。没有端到端验证过的部分：Oracle 和 SQL Server 数据库，缓存、搜索、监控模块对接外部服务，ANEMIC 模型和英文脚手架上的接口文档修复，以及 Docker 镜像构建。这些部分的内容依据插件参数和框架文档。
+
 ## Skill 回归评测
 
 评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审和权限种子。两臂比较可运行 `claude plugin eval . --tag portable --no-publish`，差值只反映结果评分。单独验收 Skill 是否触发时，加 `--ablation none` 运行有插件臂，使触发检查计入得分。`maven` 用例还需要 Shell 沙箱（Linux 需安装 bubblewrap 和 socat，或使用 WSL2；原生 Windows 没有）、JDK 21、Maven 3.9+，以及用例自身无法授予的两项权限（Shell 和 Maven 仓库域名，用镜像时换成镜像域名）：`claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`。该用例检查生成的 POM、领域包、数据源和英文注释，通过 Maven 读取两个版本属性，并以退出码和日志验证编译，Maven 本地仓库为空时的下载时间计入用例超时。评审模型默认为 `haiku`，账号不可用时加 `--judge-model`。`review-cqrs` 的 `disallowed_tools` 需要 Claude Code 2.1.299 及以上版本。[Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
@@ -107,6 +109,10 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
 
 - [FastDDD Framework](https://github.com/gallop/fastddd-framework) —— 指南在 `docs/` 下
 - [FastDDD Tooling](https://github.com/gallop/fastddd-tooling) —— `init-project`、`generate-code`、`generate-doc`
+
+## 参与贡献
+
+欢迎用中文或英文提交 issue 和 PR。[CONTRIBUTING.md](CONTRIBUTING.md) 列出了修改 skill 时应附带的检查；安全问题请按 [SECURITY.md](SECURITY.md) 反馈。
 
 ## 许可证
 

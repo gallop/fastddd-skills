@@ -99,6 +99,8 @@ A PRD is not required. Each task needs its own inputs: the table columns or DDL,
 
 The skills were verified against these versions: a project generated from the Maven Central plugin compiles, the permission-consistency test template was run inside it, and the post-generation steps — `init-data.sql`, login, the response contract, domain events, the Outbox, audit logging, `generate-code`, `generate-doc` — were exercised on that project against MySQL 8.0 and PostgreSQL 17. The two API documentation pages were opened in a real browser, as generated and with the changes the `fastddd-init` skill describes.
 
+The local password login workflow was also exercised on H2, and all of these runs were made on Windows 11. Not exercised end to end: Oracle and SQL Server as databases, the cache, search and monitor modules against their external services, the API documentation changes on ANEMIC and on English scaffolds, and the Docker image build. For those, the skills pass on what the plugin's parameters and the framework's documentation state.
+
 ## Skill regression cases
 
 The eval suite checks skill selection and outcomes for project creation, PostgreSQL recovery, read-only CQRS review, and permission seeds. Compare the read-only outcomes with `claude plugin eval . --tag portable --no-publish`. For a release check that requires the Skill invocation to pass, add `--ablation none` to score the with-plugin arm, including its invocation checks. The `maven` case needs a shell sandbox (Linux with bubblewrap and socat, or WSL2; native Windows has none), JDK 21, Maven 3.9+, and two grants a case cannot give itself, the shell and the Maven repository's host (a mirror needs its own): `claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`. It checks the generated POM, domain packages, datasource and English comment, reads both version pins through Maven, and verifies the compile exit code and log, so a cold Maven repository counts against the case timeout. The judge model defaults to `haiku`; pass `--judge-model` when your account cannot use it. `disallowed_tools` in `review-cqrs` needs Claude Code 2.1.299 or later. [Claude Code plugin evals](https://code.claude.com/docs/en/plugin-evals)
@@ -107,6 +109,10 @@ The eval suite checks skill selection and outcomes for project creation, Postgre
 
 - [FastDDD Framework](https://github.com/gallop/fastddd-framework) — guides under `docs/`
 - [FastDDD Tooling](https://github.com/gallop/fastddd-tooling) — `init-project`, `generate-code`, `generate-doc`
+
+## Contributing
+
+Issues and pull requests are welcome, in English or Chinese. [CONTRIBUTING.md](CONTRIBUTING.md) lists the checks a change to the skills should come with; security problems go through [SECURITY.md](SECURITY.md).
 
 ## License
 
