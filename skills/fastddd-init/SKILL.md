@@ -10,7 +10,7 @@ Answer in the user's language. This skill handles scaffold creation and first st
 
 ## Choose the operation
 
-- **Command or plan** — when asked how to initialize, what to configure, or for a command, provide the exact shell-specific command and only the applicable follow-up steps.
+- **Command or plan** — when asked how to initialize, what to configure, or for a command, provide the exact shell-specific command and only the follow-up steps the request needs: the operations it names and what its features need to start and log in. Name anything else, such as the API documentation changes, in one line and give it in full when the user asks for it.
 - **Generate** — when asked to create the project, use the selected workspace directory, run the scaffold command if tools are available, inspect the generated POM and layout, and compile it. Report the generated location and what was verified. If the target already exists, inspect it and use a separate target or continue with the existing project as appropriate. Preserve existing files.
 - **Existing tables** — scaffold in a new target directory and inspect the schema using read-only access if available. Choose manual per-context adaptation or schema-based generation per aggregate. Use the [database workflow](references/database-setup.md) before proposing or executing any database write.
 - **First startup or API docs** — start by inspecting the existing project, version, active profile and settings. Route to the relevant reference. Regeneration is only for requests to create a new scaffold.
@@ -37,7 +37,7 @@ Version 1.0.7 can warn that 1.1.3 is absent from the bundled compatibility matri
    mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project "-Dinit.fastdddVersion=1.1.3" "-Dinit.fastdddToolingVersion=1.0.7"
    ```
 
-4. For actual generation, check the generated layout and run `mvn compile` from the project directory. Compilation confirms the scaffold builds. Startup, login, API docs and event delivery are separate checks. Apply only the database and capability steps needed for the user's outcome and authorized target.
+4. For actual generation, check the generated layout and run `mvn compile` from the project directory. Compilation confirms the scaffold builds. Startup, login, API docs and event delivery are separate checks; the API documentation changes are given in full only when the request asks for the documentation. Apply only the database and capability steps needed for the user's outcome and authorized target.
    - When the request includes working local username/password login, enable Security and apply the [tested local RBAC template and smoke test](../fastddd-development/references/local-rbac-login.md) after generation. When the request only enables the module, use the generated SPI skeleton and report the remaining login prerequisites.
 5. Record the actual Framework/Tooling versions, ANEMIC or RICH layout, base package, contexts/tables, active profile, enabled modules and any pending smoke checks for `fastddd-development`. Existing-table generation can produce flat CQRS packages, while `init-project` RICH uses four layers per context. Keep one shape per aggregate.
 
