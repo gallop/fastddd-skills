@@ -9,9 +9,12 @@
  * in src/main/resources/init-data.sql with three-segment codes such as system:user:view.
  *
  * Usage (copy into src/test/java/<base package>/security/ and adapt per the comments):
- *   1. Change SCAN_BASE_PACKAGE to the project's root package. The test fails fast while the
- *      placeholder is still in place or the package does not exist — a wrong package would find no
- *      endpoint and pass without checking anything.
+ *   1. Set SCAN_BASE_PACKAGE to the project's base package and declare this test in
+ *      <base package>.security. The test requires that exact pairing so that a narrower scope
+ *      cannot pass by checking only some endpoints.
+ *      A scan that finds no annotated endpoint fails as well: it cannot be told from a scan that
+ *      looks in the wrong place. Set ALLOW_EMPTY_SCAN to true only for a project that has no
+ *      annotated endpoint yet.
  *   2. ANNOTATION_CLASS defaults to <base package>.security.RequiresPermission, where the minimal
  *      annotation from the security reference of the fastddd-development skill lives. Point it at the
  *      project's own annotation when it lives elsewhere. The annotation must expose String[] value();
@@ -93,6 +96,12 @@ class RequiresPermissionConsistencyTest {
     private static final String ANNOTATION_CLASS = "com.yourproject.security.RequiresPermission";
 
     /**
+     * Set to true only while no endpoint carries the permission annotation yet. An empty scan fails the test by
+     * default: it cannot be told from a scan of the wrong package or annotation class.
+     */
+    private static final boolean ALLOW_EMPTY_SCAN = false;
+
+    /**
      * Locations of seed SQL files (classpath resource patterns). The scaffold seeds sys_permission in
      * init-data.sql; add the project's migration or extra seed files here when they insert permission rows.
      * Only literal permission_code values in explicit-column INSERT ... VALUES statements into
@@ -166,11 +175,6 @@ class RequiresPermissionConsistencyTest {
         }
         if (!check3Applies) {
             System.out.println("[WARN] Check 3 skipped: " + ANNOTATION_CLASS + " has no logical() attribute.");
-        }
-        if (occurrences.isEmpty()) {
-            System.out.println("[WARN] No " + ANNOTATION_CLASS + " found under " + SCAN_BASE_PACKAGE
-                    + " — nothing to check. Expected for a fresh scaffold; if endpoints are annotated,"
-                    + " SCAN_BASE_PACKAGE or ANNOTATION_CLASS points at the wrong place.");
         }
 
         Set<String> usedCodes = usedCodes(occurrences);
@@ -539,7 +543,11 @@ class RequiresPermissionConsistencyTest {
         return usedCodes;
     }
 
-    /** Reflectively scans the permission annotation on all Controllers under SCAN_BASE_PACKAGE. */
+    /**
+     * Reflectively scans the permission annotation on all Controllers under SCAN_BASE_PACKAGE. An empty result
+     * fails unless ALLOW_EMPTY_SCAN is true: it is what a wrong SCAN_BASE_PACKAGE or ANNOTATION_CLASS produces,
+     * and every check would pass without checking anything.
+     */
     private List<PermOccurrence> scanAnnotations() throws Exception {
         requireBasePackage();
         Class<? extends Annotation> annotation = loadAnnotationClass();
@@ -551,7 +559,9 @@ class RequiresPermissionConsistencyTest {
         scanner.addIncludeFilter(new AnnotationTypeFilter(Controller.class));
 
         List<PermOccurrence> result = new ArrayList<>();
+        int controllers = 0;
         for (var bd : scanner.findCandidateComponents(SCAN_BASE_PACKAGE)) {
+            controllers++;
             Class<?> clazz = Class.forName(bd.getBeanClassName());
             // class level
             Object classAnno = clazz.getAnnotation(annotation);
@@ -567,14 +577,26 @@ class RequiresPermissionConsistencyTest {
                 }
             }
         }
+        if (result.isEmpty()) {
+            String found = controllers == 0
+                    ? "no Controller class was found under " + SCAN_BASE_PACKAGE
+                    : controllers + " Controller class(es) were found under " + SCAN_BASE_PACKAGE
+                    + ", none carrying " + ANNOTATION_CLASS;
+            if (ALLOW_EMPTY_SCAN) {
+                System.out.println("[WARN] Nothing checked: " + found + ". ALLOW_EMPTY_SCAN is true.");
+            } else {
+                assertThat(result)
+                        .as("Nothing to check: %s. Set SCAN_BASE_PACKAGE to the project's base package and "
+                                + "ANNOTATION_CLASS to the project's permission annotation. Only a project with no "
+                                + "annotated endpoint yet sets ALLOW_EMPTY_SCAN to true.", found)
+                        .isNotEmpty();
+            }
+        }
         return result;
     }
 
-    /**
-     * Fails while SCAN_BASE_PACKAGE is still the placeholder or names a package that does not exist:
-     * the scan would then find no endpoint, and every check would pass without checking anything.
-     */
-    private static void requireBasePackage() throws Exception {
+    /** The template lives in the security subpackage directly below the scan root. */
+    private void requireBasePackage() throws Exception {
         String path = SCAN_BASE_PACKAGE.replace('.', '/');
         boolean exists = Thread.currentThread().getContextClassLoader().getResources(path).hasMoreElements()
                 || ClassLoader.getSystemResources(path).hasMoreElements();
@@ -583,6 +605,11 @@ class RequiresPermissionConsistencyTest {
                         + "With a wrong package this test finds no endpoint and would pass without checking anything.",
                         SCAN_BASE_PACKAGE)
                 .isTrue();
+        String testPackage = getClass().getPackageName();
+        assertThat(testPackage)
+                .as("SCAN_BASE_PACKAGE '%s' must be the project base package, with this test declared directly "
+                        + "in its security subpackage. A different scope can miss Controllers.", SCAN_BASE_PACKAGE)
+                .isEqualTo(SCAN_BASE_PACKAGE + ".security");
     }
 
     private static Class<? extends Annotation> loadAnnotationClass() {

@@ -2,15 +2,21 @@ package com.example.shop.security;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -23,8 +29,15 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -34,10 +47,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "spring.sql.init.mode=never",
+        "spring.flyway.enabled=false",
+        "spring.liquibase.enabled=false"
+})
 @ActiveProfiles("test")
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
-@Import(LocalRbacSmokeTest.ProbeController.class)
+@Import({LocalRbacSmokeTest.ProbeController.class, LocalRbacSmokeTest.FixtureDatabase.class})
 @TestExecutionListeners(DependencyInjectionTestExecutionListener.class)
 class LocalRbacSmokeTest {
     private static final String PERMISSION_PATH = "/api/local-rbac-probe/permission";
@@ -49,28 +66,94 @@ class LocalRbacSmokeTest {
     @Autowired PasswordEncoder passwords;
 
     @DynamicPropertySource
-    static void isolatedDatabase(DynamicPropertyRegistry registry) {
-        // An isolated in-memory H2 database by default. RBAC_JDBC_URL (with RBAC_JDBC_DRIVER, RBAC_DB_USER and
-        // RBAC_DB_PASSWORD) selects an isolated, empty database of the deployment engine instead.
-        String engineUrl = System.getenv("RBAC_JDBC_URL");
-        if (engineUrl != null && engineUrl.isBlank()) {
-            // Never report a deployment-engine run that silently fell back to H2.
-            throw new IllegalStateException(
-                    "RBAC_JDBC_URL is set but empty: unset it to run on the in-memory H2 database");
-        }
-        boolean engineDatabase = engineUrl != null;
-        String database = engineDatabase ? engineUrl : "jdbc:h2:mem:local_rbac_" + UUID.randomUUID() + ";MODE=MySQL";
+    static void signingSecret(DynamicPropertyRegistry registry) {
         byte[] random = new byte[48];
         new SecureRandom().nextBytes(random);
         String secret = HexFormat.of().formatHex(random);
         registry.add("fastddd.security.jwt.secret", () -> secret);
-        registry.add("spring.datasource.url", () -> database);
-        registry.add("spring.datasource.driver-class-name",
-                () -> engineDatabase ? System.getenv("RBAC_JDBC_DRIVER") : "org.h2.Driver");
-        registry.add("spring.datasource.username", () -> engineDatabase ? System.getenv("RBAC_DB_USER") : "sa");
-        registry.add("spring.datasource.password", () -> engineDatabase ? System.getenv("RBAC_DB_PASSWORD") : "");
-        registry.add("spring.sql.init.mode", () -> "always");
-        registry.add("spring.sql.init.schema-locations", () -> "classpath:init-data.sql");
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixtureDatabase {
+        @Bean
+        HikariDataSource dataSource() {
+            String engineUrl = System.getenv("RBAC_JDBC_URL");
+            if (engineUrl != null && engineUrl.isBlank()) {
+                throw new IllegalStateException(
+                        "RBAC_JDBC_URL is set but empty: unset it to run on the in-memory H2 database");
+            }
+            boolean engineDatabase = engineUrl != null;
+            String url = engineDatabase ? engineUrl : "jdbc:h2:mem:local_rbac_" + UUID.randomUUID() + ";MODE=MySQL";
+            String engine = engineOf(url);
+            HikariConfig config = new HikariConfig();
+            config.setJdbcUrl(url);
+            config.setDriverClassName(engineDatabase ? engineVariable("RBAC_JDBC_DRIVER") : "org.h2.Driver");
+            config.setUsername(engineDatabase ? engineVariable("RBAC_DB_USER") : "sa");
+            config.setPassword(engineDatabase ? engineVariable("RBAC_DB_PASSWORD") : "");
+            config.setMinimumIdle(1);
+
+            HikariDataSource dataSource = new HikariDataSource(config);
+            // Check and seed over one connection, then give the application this same test pool.
+            try (Connection connection = dataSource.getConnection()) {
+                requireEmptyDatabase(connection, engine);
+                var seed = new ResourceDatabasePopulator(new ClassPathResource("init-data.sql"));
+                seed.setSqlScriptEncoding(StandardCharsets.UTF_8.name());
+                seed.populate(connection);
+                return dataSource;
+            } catch (SQLException | RuntimeException e) {
+                dataSource.close();
+                throw new IllegalStateException("Unable to initialize the local RBAC test database: " + e.getMessage(), e);
+            }
+        }
+    }
+
+    private static String engineVariable(String name) {
+        String value = System.getenv(name);
+        if (value == null) {
+            throw new IllegalStateException(name + " is not set: engine mode needs RBAC_JDBC_DRIVER, RBAC_DB_USER and "
+                    + "RBAC_DB_PASSWORD together with RBAC_JDBC_URL. Unset RBAC_JDBC_URL to run on the in-memory H2 "
+                    + "database");
+        }
+        return value;
+    }
+
+    private static void requireEmptyDatabase(Connection connection, String engine) throws SQLException {
+        if (engine.equals("mysql") && (connection.getCatalog() == null || connection.getCatalog().isBlank())) {
+            throw new IllegalStateException("RBAC_JDBC_URL names no database");
+        }
+        String tables = switch (engine) {
+            case "h2" -> "SELECT CONCAT(table_schema, '.', table_name) FROM information_schema.tables "
+                    + "WHERE table_schema = SCHEMA() ORDER BY 1";
+            case "mysql" -> "SELECT CONCAT(table_schema, '.', table_name) FROM information_schema.tables "
+                    + "WHERE table_schema = DATABASE() ORDER BY 1";
+            default -> "SELECT n.nspname || '.' || c.relname FROM pg_class c "
+                    + "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    + "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast' "
+                    + "AND c.relkind IN ('r', 'p', 'v', 'm', 'f') ORDER BY 1";
+        };
+        try (Statement statement = connection.createStatement();
+                ResultSet rows = statement.executeQuery(tables + " LIMIT 5")) {
+            if (rows.next()) {
+                List<String> found = new ArrayList<>();
+                do {
+                    found.add(rows.getString(1));
+                } while (rows.next());
+                throw new IllegalStateException("The RBAC test database already holds tables or views, for example "
+                        + String.join(", ", found) + ". Give the test an empty database for every run");
+            }
+        }
+    }
+
+    /** The engines this test was run on; another one cannot be checked for being empty. */
+    private static String engineOf(String url) {
+        for (String engine : List.of("h2", "mysql", "postgresql")) {
+            if (url.startsWith("jdbc:" + engine + ":")) {
+                return engine;
+            }
+        }
+        throw new IllegalStateException("RBAC_JDBC_URL does not start with jdbc:h2:, jdbc:mysql: or jdbc:postgresql:, "
+                + "the engines this test was run on, so it cannot tell whether that database is empty. Unset "
+                + "RBAC_JDBC_URL to run on the in-memory H2 database");
     }
 
     @Test

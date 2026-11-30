@@ -77,7 +77,7 @@ For a new business system with more than CRUD, recommend RICH. Deciding per cont
 
 ## Bounded contexts (RICH)
 
-- **Names**: lowercase `snake_case` Java identifiers, one generated starter aggregate per entry — convert the user's wording to that form yourself. The plugin rejects only names that are not Java identifiers and silently mangles the rest: `orderItem` becomes class `Orderitem` in package `orderitem`, `ORDER_ITEM` becomes table `t_o_r_d_e_r__i_t_e_m`.
+- **Names**: lowercase `snake_case` Java identifiers, one generated starter aggregate per entry — convert the user's wording to that form yourself. The plugin rejects only names that are not Java identifiers and silently mangles the rest: `orderItem` becomes class `Orderitem` in package `orderitem`, `ORDER_ITEM` becomes table `t_o_r_d_e_r__i_t_e_m`. Java reserved words pass as identifiers: `class`, `return`, `interface`, `int`, `null`, `true`, `enum` and `void` are accepted, and the project then fails to compile on the `package` line of every file of that context — rename such a context (`school_class`, `sales_return`).
 - Each context name given to the generator produces one starter aggregate. Use the business boundaries already chosen for the project. A generated aggregate or a database table represents a starter mapping; a real bounded context may own multiple aggregates and tables.
 - **What a name produces** (example `order_item` under `com.example.shop`):
 

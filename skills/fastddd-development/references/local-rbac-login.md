@@ -36,19 +36,21 @@ Run from the application module:
 mvn -Dtest=LocalRbacSmokeTest test
 ```
 
-Check that the run includes successful password login and userinfo, valid-token access and denial, wrong credentials, disabled/deleted accounts, deleted grants, separation of the role and permission namespaces, a refresh reflecting current grants and refusal to refresh a disabled account. Login failures on the baseline use HTTP 200 with response `code: 401` and no tokens. The class has seven tests, so a passing run reports `Tests run: 7, Failures: 0, Errors: 0` for `LocalRbacSmokeTest`. Report compilation and request-level results separately. For a MySQL or PostgreSQL deployment, also run the test on an isolated database of that engine, as described next, with its actual migrations and configuration.
+Check that the run includes successful password login and userinfo, valid-token access and denial, wrong credentials, disabled/deleted accounts, deleted grants, separation of the role and permission namespaces, a refresh reflecting current grants and refusal to refresh a disabled account. Login failures on the baseline use HTTP 200 with response `code: 401` and no tokens. The class has seven tests, so a passing run reports `Tests run: 7, Failures: 0, Errors: 0` for `LocalRbacSmokeTest`. Report compilation and request-level results separately. For a MySQL or PostgreSQL deployment, also run the test on an isolated database of that engine, as described next. That run applies the project's `init-data.sql`; when the project's schema comes from its own migrations instead, adapt the test as the end of that section says.
 
 ## Run it on the deployment engine
 
 The same test uses another database when `RBAC_JDBC_URL` holds a JDBC URL in the environment of the Maven run. It reads the other three variables with it and then initializes that database from the project's own `init-data.sql`. This mode needs neither H2 nor an H2 script. A set but empty `RBAC_JDBC_URL` fails the run instead of falling back to H2.
 
+The fixture creates the application's test datasource directly from these variables. It checks that the target is empty and applies `init-data.sql` on the same JDBC connection. The application and the probe rows then use that pool. Use a disposable database and credentials that can inspect and initialize it. The preflight checks the selected schema on H2 and MySQL and checks all user schemas on PostgreSQL. When it finds a table or view, startup stops before applying the seed and names the objects it found in the root cause of `Failed to load ApplicationContext`.
+
 | Variable | Content |
 |---|---|
-| `RBAC_JDBC_URL` | JDBC URL of an empty database of that engine |
+| `RBAC_JDBC_URL` | JDBC URL starting with `jdbc:h2:`, `jdbc:mysql:` or `jdbc:postgresql:`. Specify the database name for MySQL. |
 | `RBAC_JDBC_DRIVER` | for example `com.mysql.cj.jdbc.Driver` or `org.postgresql.Driver` |
 | `RBAC_DB_USER`, `RBAC_DB_PASSWORD` | an account for that database; keep the password in the environment |
 
-The scaffold must have been generated for that database type, with the dialect corrections of the database setup applied. Give the test an empty database for every run and drop it afterwards: a second run on the same database fails on the plain inserts of the seeds (PostgreSQL, H2) and of the test's own probe rows (every engine). The command does not change, for example in a POSIX shell:
+The scaffold must have been generated for that database type, with the dialect corrections of the database setup applied. Give the test an empty database for every run and drop it afterwards: a second run on the same database is refused as not empty, before anything is written. The command does not change, for example in a POSIX shell:
 
 ```sh
 RBAC_JDBC_URL='jdbc:mysql://127.0.0.1:3306/rbac_test' RBAC_JDBC_DRIVER=com.mysql.cj.jdbc.Driver \
@@ -57,7 +59,7 @@ RBAC_DB_USER=rbac_test mvn -Dtest=LocalRbacSmokeTest test
 
 The example does not put `RBAC_DB_PASSWORD` on the command line: export it in the shell first, for example with `read -rs RBAC_DB_PASSWORD && export RBAC_DB_PASSWORD` in bash, so that it stays out of the shell history. Run the command from the application module.
 
-When the project's schema or migration setup differs from the scaffold script, adapt the `isolatedDatabase` method of the test to the project's fixture instead of setting the variables.
+The test disables Spring Boot's SQL script initializer, Flyway and Liquibase because `FixtureDatabase` owns initialization. If the project uses migrations or custom datasources, adapt the fixture to the project's isolated test setup and run its initialization against the same verified database used by the application.
 
 ## Token refresh on Framework 1.1.3
 
