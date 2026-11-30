@@ -1,0 +1,28 @@
+schema_version: "1.1"
+name: create-project-login
+tags: [maven, security]
+execution:
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Edit, Write]
+  max_turns: 32
+  timeout_seconds: 1800
+  prompt: |
+    请在当前目录用 FastDDD 新建一个 shop 后端项目，groupId 和 Java 基础包都用 com.example.shop。我希望按富领域模型组织 order_item 业务，先用 H2 开发。
+    请把本地用户名密码登录接通，使用脚手架的系统表。用户能登录、查看自己的信息、刷新令牌，接口可以按角色和权限控制访问。请实际生成项目并验证登录和权限，只在隔离的测试库创建测试账号。完成后告诉我项目在哪，以及你验证了什么。
+graders:
+  - name: init-skill
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:fastddd:)?fastddd-init"'
+  - name: rich-context
+    type: regex
+    target:
+      source: file
+      path: shop/src/main/java/com/example/shop/orderItem/domain/OrderItem.java
+    flags: m
+    pattern: '^\s*package\s+com\.example\.shop\.orderItem\.domain\s*;'
+  - name: security-starter
+    type: regex
+    target:
+      source: file
+      path: shop/pom.xml
+    pattern: '<artifactId>\s*fast-ddd-security-starter\s*</artifactId>'
