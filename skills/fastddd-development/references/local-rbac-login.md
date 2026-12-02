@@ -2,6 +2,8 @@
 
 Use this workflow when the user asks to implement username/password login with the FastDDD scaffold's own RBAC tables. The tested baseline is Framework 1.1.3, Tooling 1.0.7, JDK 21 and a generated RICH project; the smoke test was run on H2, MySQL 8.0 and PostgreSQL 17.
 
+For a module-only request, verify the Security starter, JWT configuration and generated identity SPI, then report the [remaining login prerequisites](../../fastddd-init/references/post-generation.md#security-initenablesecuritytrue). For working login, complete the implementation and test below.
+
 ## Install the template
 
 1. Inspect the runnable application's POM, security configuration and schema. Confirm the two security SPIs, the JDBC datasource and the five `sys_*` tables used by the [template](../assets/local-rbac/AppIdentityService.java). It expects numeric IDs, active status `1`, deletion flag `0` and BCrypt hashes in `sys_user.password`. For a different version, schema, or existing SPI implementation, adapt the integration to the project's actual contracts. Projects using an external identity provider follow their existing authentication route.
@@ -30,13 +32,13 @@ The template reads grants through `sys_user_role` and `sys_role_permission`, fil
 
 Copy the [smoke test](../assets/local-rbac/LocalRbacSmokeTest.java) to `src/test/java/<base package>/security/` and adjust the package. It starts the application in the test profile using an isolated in-memory H2 database, a per-run signing secret and test-only users. It exercises the actual web and security stack through MockMvc. This default needs H2 on the test classpath and the corrected H2 scaffold `init-data.sql` with the seeded `ADMIN` and `system:user:view` grants.
 
-Run from the application module:
+Run the focused test from the application module. The Maven `test` phase also compiles the application.
 
 ```text
-mvn -Dtest=LocalRbacSmokeTest test
+mvn -Dtest=LocalRbacSmokeTest -DfailIfNoTests=true test
 ```
 
-Check that the run includes successful password login and userinfo, valid-token access and denial, wrong credentials, disabled/deleted accounts, deleted grants, separation of the role and permission namespaces, a refresh reflecting current grants and refusal to refresh a disabled account. Login failures on the baseline use HTTP 200 with response `code: 401` and no tokens. The class has seven tests, so a passing run reports `Tests run: 7, Failures: 0, Errors: 0` for `LocalRbacSmokeTest`. Report compilation and request-level results separately. For a MySQL or PostgreSQL deployment, also run the test on an isolated database of that engine, as described next. That run applies the project's `init-data.sql`; when the project's schema comes from its own migrations instead, adapt the test as the end of that section says.
+Check Maven's exit code and the current Surefire result for `LocalRbacSmokeTest` (7 tests, 0 failures, 0 errors and 0 skipped). The test covers login, userinfo, access and denial, wrong credentials, disabled/deleted accounts, deleted grants, role and permission separation, and refresh against current account state. Login failures on the baseline use HTTP 200 with response `code: 401` and no tokens. Report the build result and MockMvc result. Run a separate server and HTTP check when the request also calls for validating live startup or the deployed server. For a MySQL or PostgreSQL deployment, also run the test on an isolated database of that engine, as described next. That run applies the project's `init-data.sql`; when the project's schema comes from its own migrations instead, adapt the test as the end of that section says.
 
 ## Run it on the deployment engine
 

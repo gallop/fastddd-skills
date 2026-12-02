@@ -1,6 +1,6 @@
 ---
 name: fastddd-development
-description: 在已有 FastDDD 项目中实现或评审业务代码，适用于聚合、Repository、Controller、领域事件、外部集成和权限。Use to implement, troubleshoot, or review FastDDD application code and its security, integration, or frontend contracts in an existing project.
+description: 在已有 FastDDD 项目中实现、修改或排查业务功能，适用于新增接口、取消或审批等业务操作、状态流转、数据落库、权限和种子数据。也用于只读评审 FastDDD 的 diff、代码片段或改动描述，包括分层、事务边界和权限。Use for changes and troubleshooting in FastDDD projects, including integrations, and for read-only reviews of a diff, snippet, or described change.
 license: Apache-2.0
 ---
 
@@ -10,13 +10,15 @@ Answer in the user's language. Use this skill for implementation or review insid
 
 ## Choose the operation
 
-- **Review** — read the requested diff or files, identify the project layout and existing conventions, and pick the applicable [review checks](references/review-checklists.md). Report evidence, file locations, impact and severity. A review request alone is read-only and does not imply fixing findings, replacing sample fields, or changing the database. If verification requires a write or an external service, describe what remains unverified or use an explicitly authorized isolated test.
-- **Implement or fix** — locate the existing classes, mappings, and tests. Use the project's current layout and the smallest useful implementation. Replace scaffold fields only when the task requires it and keep the aggregate, persistence, DTO, and schema contract aligned. Resolve material business rules from the code or the user before making a rule-dependent change.
+- **Review** — start with the supplied evidence. For a self-contained diff, snippet, or description, give the review directly from the stated layout, version and behavior. Inspect repository files only when a specific missing fact could change a finding. Use the applicable [review checks](references/review-checklists.md), then report evidence, file locations, impact and severity. Keep review work read-only. If verification requires a write or an external service, describe what remains unverified or use an explicitly authorized isolated test.
+  When the review request calls out a layout, package location, or dependency boundary, give it an explicit judgment in the final review. State whether it fits the project's conventions, is a defect, or needs more evidence, and give the reason from the stated layout or inspected code. Include relevant conforming items even when a separate finding blocks the change.
+  When reviewing writes that must be atomic on one database, name the application use case that should own the transaction and state that both writes must join it through the same transaction manager.
+- **Implement or fix** — use the [implementation and verification steps](#implementation-and-verification). Extend the current layout and limit changes to the requested behavior.
 - **Troubleshoot or explain** — inspect the actual dependencies, configuration, active profile and relevant code path. Follow the applicable reference and distinguish confirmed behavior from conditions that still need a runtime test.
 
 ## Identify the project layout
 
-Read the effective Maven module and framework version, then inspect the matching package tree and working code. If the project mixes layouts, decide per aggregate or feature. Use the existing arrangement when it differs from a scaffold example.
+When the task requires work with repository files, read the effective Maven module and framework version, then inspect the matching package tree and working code. If the project mixes layouts, decide per aggregate or feature. Use the existing arrangement when it differs from a scaffold example.
 
 | Layout | Evidence and workflow |
 |---|---|
@@ -28,10 +30,10 @@ Read the effective Maven module and framework version, then inspect the matching
 
 ## Implementation and verification
 
-1. Inspect the relevant code, schema or DTO contract and the business rules the change touches. Read only the references needed to resolve the task.
-2. Preserve the application transaction boundary for writes. Cross-context atomic writes belong in one application use case with a shared transaction. Use durable orchestration for steps that use independent resources. Apply endpoint authorization and resource ownership to the authenticated principal and the actual operation.
-3. Verify the affected module with `mvn -q compile` and the relevant `mvn test` run when the environment supports it. A permissions change needs the applicable annotation/seed checks and request-level tests that demonstrate an allowed role succeeds and a denied role is rejected. Verify a data or event change on an isolated target that matches the affected behavior.
-4. Report what ran, its outcome, and checks still needed. Load the project-specific checklist when reviewing the result.
+1. **Find the affected code.** Identify the Maven module, entry point and nearby tests. For a change in one context, follow that entry point to the relevant application service, model and mappings. Check the active schema or migration and authorization path when the operation touches data or access. Open supporting references for the rules the change needs.
+2. **Identify the acceptance rules and implement.** Resolve material rules from the request or existing code, including allowed and rejected states, repeats, permission and response when applicable. In a RICH project, put state rules on the aggregate and save through the existing transactional application use case. Keep the mapped schema, DTO and seed or migration aligned with the change, including any required business table missing from a scaffold. Use the authenticated principal and the actual operation for authorization and ownership. For cross-context atomic writes, use one application use case and one transaction. For independent resources, follow the project's durable orchestration.
+3. **Verify the changed behavior and its regressions.** From the affected module, use the project's Maven entry point to run the relevant tests together. A test run compiles the application. Use a compile check when it is the available verification. Check the Maven exit code and the current test counts. Keep the log and inspect the first relevant cause before retrying a failure. Run a baseline build when it is needed to reproduce an issue or required by the project. Use an isolated target for data or event tests. For permissions, apply the project's seed checks and verify allowed and denied requests, including unchanged data after a denied write. Use a granted non-admin account when the endpoint is authorized by a permission. For working scaffold-backed local login, use the [local login completion checks](references/local-rbac-login.md#verify-before-handing-off).
+4. **Report and finish.** Once the required checks pass, report the changed behavior, relevant files, command and test result. If verification is blocked, report what ran and the specific remaining check.
 
 ## References
 

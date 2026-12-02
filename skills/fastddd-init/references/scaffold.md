@@ -4,6 +4,8 @@ Verified baseline: Tooling 1.0.7 and Framework 1.1.3. See the [initialization wo
 
 ## Commands
 
+Replace the sample values with the current request's values. Supply `init.groupId`, `init.artifactId` and `init.package` independently whenever the corresponding values were given, including when `groupId` and the Java package are identical.
+
 ```bash
 # Minimal — ANEMIC + MySQL, all optional modules off
 mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project "-Dinit.fastdddVersion=1.1.3" "-Dinit.fastdddToolingVersion=1.0.7"
@@ -99,6 +101,19 @@ For a new business system with more than CRUD, recommend RICH. Deciding per cont
   product (core) ← order_item ← delivery
   ```
   ✗ `order_item → product → order_item` (cycle)  ✗ `delivery` importing `order_item.application.OrderItemService` (cross-layer)
+
+## Verify the generated project
+
+Verify these artifacts against the values selected before executing the scaffold command.
+
+| Requested value | Evidence |
+| --- | --- |
+| `groupId`, `artifactId` and version pins | The top-level Maven coordinates and the `fastddd.version` and `fastddd-tooling.version` properties in the generated `pom.xml`. |
+| Java base package and output | The generated directory and the startup class's path and `package` declaration. |
+| Model and contexts | The generated Java model. For each requested RICH starter context, check its package and its `domain`, `application`, `infrastructure` and `interfaces` directories. |
+| Database and modules | The JDBC URL in the effective scaffold profile and the corresponding dependencies or configuration for requested module settings. The `dev` configuration overrides the base datasource. |
+
+Resolve discrepancies before applying capability changes or reporting the scaffold as verified. Keep the actual values for the handoff.
 
 ## What gets generated
 

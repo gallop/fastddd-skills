@@ -2,20 +2,21 @@
 
 Start from the repository root. The Claude Code generation stage requires a shell sandbox on Linux or WSL2, JDK 21, Maven 3.9+, and a Claude Code account that can run plugin evals. The independent verifier uses Python 3, JDK 21 and Maven and also runs on native Windows.
 
-1. Generate from the case's natural-language request. Keep the workspace and report local.
+Run both stages from a test environment. The runner trusts this plugin for the Claude Code evaluation, and Maven executes the generated application's code during verification.
 
-   ```sh
-   claude plugin eval . --case create-project-login --ablation none --runs 1 \
-     --keep-temp --allow-tools Bash Edit Write "WebFetch(domain:repo.maven.apache.org)" --no-publish
-   ```
+```sh
+python3 evals/create-project-login/run.py --runs 3
+python3 evals/create-project-login/run.py --case create-project-login-split-coordinates
+```
 
-   Use the configured repository domain for a Maven mirror. Claude Code prints the retained workspace path. The case score covers Skill invocation and the required project artifacts.
-2. Verify the generated application with the repository's own test. Pass the path to the `shop` project inside that workspace.
+Each run starts a fresh Claude Code session and keeps its sandbox and local report. The CLI graders cover Skill invocation, project coordinates, the RICH context, H2 and the Security starter. The runner checks the per-run error and score in the JSON report, independently verifies the generated project, then exits nonzero if any run fails either stage. It prints the actual turns, elapsed time and report locations.
 
-   ```sh
-   python evals/create-project-login/verify.py "/path/to/retained/workspace/shop"
-   ```
+The first case preserves the original natural-language request. The second case requests `io.acme.platform` for `groupId` and `com.example.shop` for the Java base package. Pass `--maven-host` for a mirror, `--model` for a model override, or `--offline` to use a warmed Maven repository for the independent stage.
 
-   Run this from a test environment because Maven executes the generated application's code. The verifier checks the pinned Maven coordinates and copies the generated POM and main sources to a fresh directory. It inserts the repository-owned `LocalRbacSmokeTest` and checks the new Surefire report for all seven named tests. The test runs in-process through MockMvc against a fresh H2 database. Use `--offline` with a prewarmed Maven repository.
+The independent verifier can also run directly, including on Windows. Pass the path to the generated `shop` project and the matching case name for the split-coordinates case.
 
-Record both outcomes. For repeatability, run the generation case in three fresh sessions and independently verify each retained project's login.
+```sh
+python evals/create-project-login/verify.py "/path/to/retained/workspace/shop"
+```
+
+The verifier checks the POM, package declarations and RICH layout, then copies the generated POM and main sources to a fresh directory. It installs the repository-owned `LocalRbacSmokeTest` and runs MockMvc against a fresh H2 database. All seven named tests must run with zero failures, errors and skipped tests.

@@ -31,6 +31,7 @@ A defect in the Framework or in the Tooling belongs in its own repository, `fast
    - Permission-consistency test: copy `skills/fastddd-development/references/RequiresPermissionConsistencyTest_template.java` to `src/test/java/<base package>/security/RequiresPermissionConsistencyTest.java`, set its package, `SCAN_BASE_PACKAGE` and `ANNOTATION_CLASS`, and run `mvn -Dtest=RequiresPermissionConsistencyTest test`. The self-tests of the class pass. A fresh scaffold has no annotated endpoint yet, so its two live checks fail with `Nothing to check` unless `ALLOW_EMPTY_SCAN` is `true` in the copy — that is the intended default.
    - Local login smoke test: with the template of `skills/fastddd-development/references/local-rbac-login.md` installed, `mvn -Dtest=LocalRbacSmokeTest test` reports `Tests run: 7, Failures: 0, Errors: 0`.
 4. The eval cases load and pass where your machine can run them. See "Skill regression cases" in the README for what each case needs.
+   Run the [full acceptance workflow](evals/cancel-order-item/README.md) to test both skills on one candidate snapshot.
 5. The changed text was tried: a fresh agent session that has only the changed skill, given the request the change is about. Read the reply against what the change intended.
 
 The pull request states what was run, on which versions, and what was not verified.

@@ -30,16 +30,16 @@ Version 1.0.7 can warn that 1.1.3 is absent from the bundled compatibility matri
 ## Generate and hand off
 
 1. For execution, check `java -version` and `mvn -v`. Maven must actually use JDK 21. Use the repository available in the environment. If artifact resolution fails, choose the matching [network or offline path](references/post-generation.md#faq).
-2. Confirm or infer project coordinates, base package and output directory. ANEMIC fits straightforward CRUD and is the plugin default. Use RICH for invariant-heavy domains and name any requested starter contexts in lowercase snake_case. Select the database and requested optional modules. The scaffold defaults to Chinese. Add `-Dinit.language=en` when the user writes in a language other than Chinese or asks for an English scaffold.
-3. Build the command with the [parameter list and shell examples](references/scaffold.md#commands). This is the default pinned command, with PowerShell-safe quoting:
+2. Record the requested `groupId`, `artifactId`, Java base package, output directory, model, contexts, database and modules before constructing the command. Use defaults or inference for unspecified values. ANEMIC is the default for straightforward CRUD. Use RICH for invariant-heavy domains and lowercase snake_case for starter contexts. The scaffold defaults to Chinese. Add `-Dinit.language=en` when the user writes in a language other than Chinese or asks for an English scaffold.
+3. Carry explicit values into the matching Maven flags, including separate `init.groupId`, `init.artifactId` and `init.package` flags for supplied coordinates and package. Compare the command against the request before executing it or handing it off. Apply the [parameter list and shell examples](references/scaffold.md#commands) to the current request. Start from this pinned command with PowerShell-safe quoting.
 
    ```text
    mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project "-Dinit.fastdddVersion=1.1.3" "-Dinit.fastdddToolingVersion=1.0.7"
    ```
 
-4. For actual generation, check the generated layout and run `mvn compile` from the project directory. Compilation confirms the scaffold builds. Startup, login, API docs and event delivery are separate checks; the API documentation changes are given in full only when the request asks for the documentation. Apply only the database and capability steps needed for the user's outcome and authorized target.
-   - When the request includes working local username/password login, enable Security and apply the [tested local RBAC template and smoke test](../fastddd-development/references/local-rbac-login.md) after generation. When the request only enables the module, use the generated SPI skeleton and report the remaining login prerequisites.
-5. Record the actual Framework/Tooling versions, ANEMIC or RICH layout, base package, contexts/tables, active profile, enabled modules and any pending smoke checks for `fastddd-development`. Existing-table generation can produce flat CQRS packages, while `init-project` RICH uses four layers per context. Keep one shape per aggregate.
+4. After generation, [verify the scaffold against the request](references/scaffold.md#verify-the-generated-project) before adding capabilities. Correct mismatches in files created for this request or regenerate in a fresh directory, then recheck. Report any unresolved mismatch and preserve existing project files.
+5. Apply the database and capability steps required by the request. For local username/password login, pass `init.enableSecurity=true` when generating, then apply the [local RBAC workflow](../fastddd-development/references/local-rbac-login.md) and run its focused test, which also compiles the application. For a scaffold without requested login, run `mvn compile` and report any remaining Security prerequisites when the module is enabled. Run separate startup, API documentation or event checks when the requested outcome requires them.
+6. Report the generated directory, verified `groupId`, `artifactId`, Java base package, Framework/Tooling versions, layout, contexts/tables, active profile, modules and actual build or test results. For existing-table generation, record the observed layout since codegen can produce flat CQRS packages. Keep one shape per aggregate.
 
 ## References
 

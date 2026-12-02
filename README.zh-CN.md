@@ -41,6 +41,8 @@ cp -r fastddd-skills/skills/fastddd-init fastddd-skills/skills/fastddd-developme
 
 ## 使用
 
+首次使用可按 [FastDDD Skills 使用指南](docs/user-guide.zh-CN.md) 操作，依次完成安装、生成并验证登录、实现一项业务变更和只读评审。
+
 ### 1. 创建项目 —— `fastddd-init`
 
 用自己的语言用一句话描述项目即可：
@@ -104,6 +106,8 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
 ## Skill 回归评测
 
 [本地登录生成用例](evals/create-project-login/README.md)让 Claude Code 根据自然语言创建带本地登录的 RICH 项目，再用仓库的测试独立验收生成产物。
+
+[完整验收流程](evals/cancel-order-item/README.md)继续在验收通过的项目上实现订单明细取消，再用新的只读会话评审实际改动。
 
 评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审和权限种子。两臂比较可运行 `claude plugin eval . --tag portable --no-publish`，差值只反映结果评分。单独验收 Skill 是否触发时，加 `--ablation none` 运行有插件臂，使触发检查计入得分。`maven` 用例还需要 Shell 沙箱（Linux 需安装 bubblewrap 和 socat，或使用 WSL2；原生 Windows 没有）、JDK 21、Maven 3.9+，以及用例自身无法授予的两项权限（Shell 和 Maven 仓库域名，用镜像时换成镜像域名）：`claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`。该用例检查生成的 POM、领域包、数据源和英文注释，通过 Maven 读取两个版本属性，并以退出码和日志验证编译，Maven 本地仓库为空时的下载时间计入用例超时。评审模型默认为 `haiku`，账号不可用时加 `--judge-model`。`review-cqrs` 的 `disallowed_tools` 需要 Claude Code 2.1.299 及以上版本。[Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
 

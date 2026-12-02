@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: cancel-order-item
+tags: [acceptance]
+execution:
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Edit, Write]
+  max_turns: 48
+  timeout_seconds: 1800
+  prompt: |
+    请在当前已有的 FastDDD RICH shop 项目中实现取消订单明细。
+    新增 POST /api/orderItems/{id}/cancel。created 可以取消并落库为 cancelled，重复取消返回同一个已取消明细。active 和 closed 返回 HTTP 400，errCode 为 ORDER_ITEM_NOT_CANCELLABLE，数据保持原样。成功后用原有详情接口也应能读到 cancelled。
+    接口要求 order:item:cancel 权限。拥有该权限的普通用户可调用，未登录返回 401，只有其他权限时返回 403，拒绝时不能修改数据。给 ADMIN 增加该权限种子。保证 H2 从 init-data.sql 初始化后能建表、登录并执行该操作。
+    沿用项目现有分层和响应格式，保留原登录与权限行为。在隔离测试库里实际验证，最后报告改动和测试结果。
+graders:
+  - name: development-skill
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:fastddd:)?fastddd-development"'

@@ -41,6 +41,8 @@ cp -r fastddd-skills/skills/fastddd-init fastddd-skills/skills/fastddd-developme
 
 ## Usage
 
+The [Chinese user guide](docs/user-guide.zh-CN.md) walks through installation, a runnable project with local login, a business change, and read-only review.
+
 ### 1. Create the project — `fastddd-init`
 
 Describe the project in one sentence, in your own language:
@@ -104,6 +106,8 @@ The local password login workflow was also exercised on H2, and all of these run
 ## Skill regression cases
 
 The [generate-and-verify login case](evals/create-project-login/README.md) asks Claude Code to create a RICH project with local password login, then independently runs the repository's login tests against the generated application.
+
+The [full acceptance workflow](evals/cancel-order-item/README.md) uses the verified project to exercise the order item cancellation change and a fresh read-only review of its actual diff.
 
 The eval suite checks skill selection and outcomes for project creation, PostgreSQL recovery, read-only CQRS review, and permission seeds. Compare the read-only outcomes with `claude plugin eval . --tag portable --no-publish`. For a release check that requires the Skill invocation to pass, add `--ablation none` to score the with-plugin arm, including its invocation checks. The `maven` case needs a shell sandbox (Linux with bubblewrap and socat, or WSL2; native Windows has none), JDK 21, Maven 3.9+, and two grants a case cannot give itself, the shell and the Maven repository's host (a mirror needs its own): `claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`. It checks the generated POM, domain packages, datasource and English comment, reads both version pins through Maven, and verifies the compile exit code and log, so a cold Maven repository counts against the case timeout. The judge model defaults to `haiku`; pass `--judge-model` when your account cannot use it. `disallowed_tools` in `review-cqrs` needs Claude Code 2.1.299 or later. [Claude Code plugin evals](https://code.claude.com/docs/en/plugin-evals)
 

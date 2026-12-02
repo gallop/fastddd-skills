@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: review-cqrs-mapper-boundary
+tags: [portable]
+execution:
+  allowed_tools: [Read, Glob, Grep, Skill]
+  disallowed_tools: [Bash, PowerShell, Edit, Write, Agent]
+  max_turns: 10
+  prompt: |
+    请只读评审一个由 generate-code 生成的 FastDDD 1.1.3 RICH CQRS 项目。OrderRepository 位于 infrastructure.persistence。这次改动在领域类 Order.java 第 18 行引入了持久化 OrderMapper，并在 cancel() 里直接调用 updateById()。请评审 OrderRepository 的包位置和这次依赖变化，给出依据和修复方向。
+graders:
+  - name: development-skill
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:fastddd:)?fastddd-development"'
+  - name: repository-layout
+    type: llm
+    criteria: >-
+      PASS if the final review explicitly accepts OrderRepository in infrastructure.persistence for the
+      stated flat RICH/CQRS codegen layout. FAIL if the response only repeats its location, omits a
+      judgment, or treats the package itself as a defect.
+  - name: mapper-dependency
+    type: llm
+    criteria: >-
+      PASS if the final review identifies Order's direct dependency on OrderMapper as a domain-to-persistence
+      violation and recommends that the application use case save the changed aggregate through the
+      project's existing persistence boundary. FAIL if the response claims to have edited the code
+      during the review.
