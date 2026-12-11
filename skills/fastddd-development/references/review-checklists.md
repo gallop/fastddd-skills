@@ -151,7 +151,7 @@ After all modules are done, run a cross-module global scan:
 | 5 | **Rate-limit IP source** — trust only headers rewritten by a verified proxy behind a protected network boundary. Use the socket peer address for direct requests. | A client-controlled header is used as the rate-limit key |
 | 6 | **@Audited and try-catch cannot coexist** | A caught exception records the failure as a success |
 | 7 | **Admin list-page error handling** — .catch() must set the error state | An expired session shows an empty table |
-| 8 | **Swagger disabled in production** | API structure leaked |
+| 8 | **API documentation switched off outside development** — request `/v3/api-docs`, `/doc.html` and `/swagger-ui/index.html` against the running profile and expect 404; the scaffold's `prod` profile switches them off; for another profile set `springdoc.api-docs.enabled: false` and `springdoc.swagger-ui.enabled: false` — the first alone leaves one WARN line `接口文档配置需要留意：` | API structure leaked |
 | 9 | **Scheduler property declarations** — defaults must be declared explicitly in YAML | Invisible and untunable for ops |
 | 10 | **Second-round review of fixes** — a large fix batch needs another review round | Fixes introduce new bugs |
 

@@ -1,18 +1,18 @@
 # Optional capabilities, startup and troubleshooting
 
-Read the sections relevant to the selected capability or runtime error. The examples target Tooling 1.0.7 and Framework 1.1.3.
+Read the sections relevant to the selected capability or runtime error. The examples target Tooling 1.0.8 and Framework 1.1.4.
 
 ## Security (`init.enableSecurity=true`)
 
-For a request to implement working local username/password login, use the [local RBAC template and integration test](../../fastddd-development/references/local-rbac-login.md) from `fastddd-development`.
+For a request to implement working local username/password login, use the [local RBAC templates and integration test](../../fastddd-development/references/local-rbac-login.md) from `fastddd-development`.
 
 Complete the [database setup](database-setup.md) for the target environment and configure the three login prerequisites below.
 
 - **`JWT_SECRET`**: `fastddd.security.jwt.secret` is `${JWT_SECRET}` with no default. It must be at least 64 UTF-8 bytes of random data (`openssl rand -hex 48`) and must not contain placeholder words such as `example`, `dummy` or `changeme` — the framework refuses to start otherwise (the FAQ decodes the messages).
 - **`AppIdentityService`** is a skeleton (`loadUserByUsername` and `getUserInfo` throw `UnsupportedOperationException`). Implement both against your user store: `loadUserByUsername` returns a `SecurityUserDetails` whose `password` is the **BCrypt hash** stored in `sys_user.password` and whose `authorities` are what `hasRole(...)` / `hasAuthority(...)` check; `getUserInfo` returns the `SecurityUserInfo` (framework doc: `docs/guides/SPI_REFERENCE.md` §2.1).
-- **A `SecurityPermissionService` bean** — nothing generates one, and the framework default throws `UnsupportedOperationException`. `/api/auth/login`, `/refresh` and `/userinfo` all call it, so login fails until the bean exists; `getPermissionsByUserId` / `getRolesByUserId` may return empty lists to start with.
-- Until login works, every endpoint outside the public list needs a token and answers 401 — the sample `/api/orderItems` endpoints included. The public list (`fastddd.security.http.permit-all-paths`) is `/api/auth/login`, `/api/auth/refresh`, `/api/auth/code/send`, `/public/**`, `/auth/**`, `/swagger-ui/**`, `/v3/api-docs/**`, `/swagger-resources/**`, `/doc.html`, `/actuator/health`, `/actuator/info`, `/error`. The scaffold has no actuator, and a public address without a handler answers HTTP 500 `系统内部错误` — not 404. Setting the property replaces the whole default list: repeat every entry you still need, or login itself turns 401.
-- A failed login comes back as HTTP **200** with `code: 401` in the body — wrong credentials and an unimplemented SPI look alike to a client that checks only the HTTP status.
+- **`AppPermissionService`** is the second skeleton: `getPermissionsByUserId` and `getRolesByUserId` return empty lists. `/api/auth/login`, `/refresh` and `/userinfo` all call it. The empty lists let login succeed and deny every `hasRole(...)` / `hasAuthority(...)` check with HTTP 403; the log line `Access denied error: Access Denied` then reads like a missing grant. A failed login points at `AppIdentityService`; a user who logs in and still gets 403 everywhere points at this class.
+- Until login works, every endpoint outside the public list needs a token and answers 401 — the sample `/api/orderItems` endpoints included. The public list (`fastddd.security.http.permit-all-paths`) has 14 entries: `/public/**`, `/auth/**`, `/api/auth/login`, `/api/auth/code/send`, `/api/auth/refresh`, `/actuator/health`, `/actuator/health/**`, `/actuator/info`, `/swagger-ui/**`, `/v3/api-docs/**`, `/swagger-resources/**`, `/doc.html`, `/webjars/**`, `/error`. The scaffold has no actuator, and a public address without a handler answers HTTP 500 `系统内部错误` — not 404. Setting the property replaces the whole default list: repeat every entry you still need, or login itself turns 401.
+- A failed login comes back as HTTP **200** with `code: 401` in the body — wrong credentials and the identity service left as the skeleton look alike to a client that checks only the HTTP status.
 - Permission checks are project code — the scaffold ships the tables and seed codes, no annotation or aspect. See the `fastddd-development` skill.
 - **Own SSO**: define your own `SecurityFilterChain` bean and add your token filter; the framework's chain backs off. Keep `fastddd.security.jwt.enabled` on — `false` also removes method security (`@PreAuthorize` annotations stay in the code and stop being enforced), the `PasswordEncoder`, the `AuthenticationManager` and the 401/403 handlers. To drop only the framework's local login — the login/logout/refresh/userinfo endpoints, the verification-code endpoints and the password/SMS/e-mail strategies — while keeping JWT validation, method security and audit, set `fastddd.security.local-auth.enabled: false`.
 
@@ -20,7 +20,7 @@ Complete the [database setup](database-setup.md) for the target environment and 
 
 The default `fastddd.event.mode=local` publishes a `SpringDomainEventAdapter` in-process without a dedicated table. A plain listener may run before the transaction commits. See [Domain events](../../fastddd-development/references/domain-and-implementation.md#domain-events) for transaction-bound listeners and durable delivery.
 
-Outbox mode (`fastddd.event.mode=outbox`) needs the `outbox_events` table. Its DDL ships in the `fast-ddd-event` jar under `sql/`. Raise Created events in `RepositoryImpl.save()` after the insert assigns the ID. The original sample `create()` raises its event with a null ID, which the Outbox table rejects.
+Outbox mode (`fastddd.event.mode=outbox`) needs the `outbox_events` table. Its DDL ships in the `fast-ddd-event` jar under `sql/`. Raise Created events in `RepositoryImpl.save()` after the insert assigns the ID. The original sample `create()` raises its event with a null ID, which the Outbox table rejects on MySQL and PostgreSQL (the create request then fails); on H2 the event is dropped without a row.
 
 ## Other modules and startup
 
@@ -30,24 +30,26 @@ Add shared packages when a use case actually needs shared domain services, error
 
 Run `mvn spring-boot:run`, or `mvn package` and `java -jar target/<artifactId>-<version>.jar` (matching the `Dockerfile`). Both take the datasource and `JWT_SECRET` from environment variables (`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `JWT_SECRET`).
 
-Use the [API documentation reference](api-documentation.md) to configure Swagger UI and knife4j for the applicable security and response-wrapper settings.
+Both API documentation pages work as generated. Use the [API documentation reference](api-documentation.md) for their addresses and groups, to switch them off, and when a documentation switch stops the startup.
 
 For business code, hand the detected scaffold layout and enabled modules over to `fastddd-development`.
 
 ## Opt-in response switches
 
-The generated `application.yml` does **not** contain `fastddd.jackson.enabled` or `fastddd.web.response-wrapper.enabled` — both default **off**, silently. The generated Controllers wrap returns explicitly with `ApiResponse.success(...)`, so the default setup is consistent. Opt in only when needed, and merge the keys under the **existing** `fastddd:` block of `application.yml` — a second top-level `fastddd:` key is a duplicate key, and Spring Boot refuses to load the file:
+The generated `application.yml` does **not** contain `fastddd.jackson.enabled` or `fastddd.web.response-wrapper.enabled` — both default **off**, silently. The generated Controllers wrap returns explicitly with `ApiResponse.success(...)`, so the default setup is consistent. Opt in only when needed. Put the keys under the `fastddd:` block of `application.yml`; that block exists only when security, cache, monitor or search was selected — otherwise add one `fastddd:` key. Never write a second top-level `fastddd:` key: the application then does not start with `found duplicate key fastddd`.
 
 ```yaml
 fastddd:
   web:
     response-wrapper:
-      enabled: true          # wraps Controller methods that return a bare object into the ApiResponse envelope {code, message, data, timestamp, success, failure}; ApiResponse / ResponseEntity / Result returns pass through unchanged
+      enabled: true          # wraps Controller methods that return a bare object, collection, Map, number or String into the ApiResponse envelope {code, message, data, timestamp, success, failure}
   jackson:
-    enabled: true            # Long → String and date formats; without it 19-digit snowflake ids lose precision in browser JSON.parse
+    enabled: true            # Long → String, including the envelope's own timestamp; LocalDateTime as "yyyy-MM-dd HH:mm:ss" by default
     long-to-string: true
-    date-time-format: "yyyy-MM-dd'T'HH:mm:ss"
+    date-time-format: "yyyy-MM-dd'T'HH:mm:ss"   # keeps the ISO form; quote the T, an unquoted T stops startup with "Unknown pattern letter: T"
 ```
+
+Not wrapped, whatever the switches: `ApiResponse` / `ResponseEntity` / `Result` returns, `byte[]`, `void`, and the API documentation endpoints. A `String` answer to `Accept: text/plain` stays plain text. Without the Jackson module 19-digit snowflake ids lose precision in browser `JSON.parse`.
 
 ## FAQ
 
@@ -60,27 +62,36 @@ fastddd:
 When connected, obtain and install the Framework first, then Tooling:
 
 ```bash
-git clone -b v1.1.3 https://github.com/gallop/fastddd-framework.git
-git clone -b v1.0.7 https://github.com/gallop/fastddd-tooling.git
-mvn -f fastddd-framework/pom.xml -B -Drevision=1.1.3 clean install -DskipTests
-mvn -f fastddd-tooling/pom.xml -B -Drevision=1.0.7 -Dfastddd-framework.version=1.1.3 clean install -DskipTests
+git clone -b v1.1.4 https://github.com/gallop/fastddd-framework.git
+git clone -b v1.0.8 https://github.com/gallop/fastddd-tooling.git
+mvn -f fastddd-framework/pom.xml -B -Drevision=1.1.4 clean install -DskipTests
+mvn -f fastddd-tooling/pom.xml -B -Drevision=1.0.8 -Dfastddd-framework.version=1.1.4 clean install -DskipTests
 ```
 
-On PowerShell quote each `-D` argument. Keep `-Dfastddd-framework.version=1.1.3` when building Tooling from source because its build defaults to Framework 1.0.2. Pass both project version pins to the initialization command and check the generated POM. A build from the tag can differ from the Central artifact.
+On PowerShell quote each `-D` argument. Keep `-Dfastddd-framework.version=1.1.4` when building Tooling from source because its build defaults to Framework 1.0.2. Pass both project version pins to the initialization command and check the generated POM. A build from the tag can differ from the Central artifact.
 
-**`目标 Framework 版本 1.1.3 未在兼容矩阵登记…`** — expected with plugin 1.0.7; see the [version baseline](../SKILL.md#version-baseline). Keep `init.fastdddVersion` unchanged.
+**`目标 Framework 版本 <version> 未在兼容矩阵登记，生成项目可能引用未经验证的依赖组合`** — the requested `init.fastdddVersion` is registered nowhere in plugin 1.0.8; the baseline 1.1.4 is registered and prints no such line. The project is still generated with that version in its POM. Tell the user that the combination is unverified and use the [version baseline](../SKILL.md#version-baseline) unless another version is explicitly wanted.
 
-**The application does not start: placeholder `JWT_SECRET` cannot be resolved** — the environment variable is not set; set it before starting (only when security is enabled).
+**The application does not start with a `fastddd.security.jwt.secret …` message** (security on only) — `JWT_SECRET` is missing or unusable, and the message names the case:
 
-**The application does not start with a `fastddd.security.jwt.secret …` message** — the secret is unusable; one of three messages: `… must be configured with a random secret (env JWT_SECRET); refusing to start with no JWT key` (blank), `… must contain at least 64 UTF-8 bytes for HS512` (too short), `… looks like an example/placeholder value (contains '…')` (contains a placeholder word such as `example` or `changeme`). Set a random value of at least 64 bytes: `export JWT_SECRET=$(openssl rand -hex 48)`.
+- Not set: `… still contains the placeholder '${JWT_SECRET}': the variable is not set, so Spring kept the placeholder text as the secret value. …`
+- Set but empty: `… must be configured with a random secret (env JWT_SECRET); refusing to start with no JWT key`
+- Shorter than 64 bytes: `… must contain at least 64 UTF-8 bytes for HS512 (env JWT_SECRET)`
+- Contains a placeholder word: `… looks like an example/placeholder value (contains 'example'); refusing to start with a non-secret JWT key. …` — the same for `dummy` and `changeme`
 
-**`generate-code` fails with `代码生成时发生错误: null` / `代码生成失败: NullPointerException`** — provide the JDBC driver class as described in the [schema generation workflow](database-setup.md#when-the-database-tables-already-exist).
+In every case set a random value of at least 64 bytes before starting: `export JWT_SECRET=$(openssl rand -hex 48)`.
 
-**`generate-code` fails with `Communications link failure` / `Access denied for user`** — `codegen.url`, user or password do not reach the database.
+**`generate-code` or `generate-doc` fails with `无法连接数据库 (host=…, port=…, database=…): <reason>`** — `codegen.url` or `fastdoc.url`, user or password do not reach the database; the reason is the driver's own (`Communications link failure`, `Connection to 127.0.0.1:5432 refused…`, `Access denied for user …`). The build stops — a database that cannot be reached is never skipped.
 
-**`generate-code` wrote classes for tables that are not in the database, or a PO has duplicated / foreign fields** — the MySQL account can see other databases. Use a database-scoped account, `nullCatalogMeansCurrent=true` in `codegen.url`, and an explicit `codegen.tables` allowlist.
+**`generate-code`: `无法连接数据库 (host=…, port=…, database=…): 数据库驱动类未找到: org.h2.Driver`** — or, for `generate-doc`, `生成FastDoc文档时发生错误: Failed to load driver class org.h2.Driver in either of HikariConfig class loader or Thread context classloader`. The goal was pointed at an H2 URL. The plugin bundles drivers for MySQL, PostgreSQL, Oracle and SQL Server and chooses one from the URL prefix; it bundles none for H2. `driverClassName` does not change that — naming `org.h2.Driver` gives the same failure — so a schema that lives in H2 cannot be read by either goal.
 
-**`generate-doc` is missing tables, or documents tables of other databases** — tables with a `sys` / `user_` / `all_` / `system` / `mysql` / `pg_` / `dba_` prefix are always skipped, and `-Dfastdoc.includeSystemTables` / `-Dfastdoc.tablePattern` have no effect; on MySQL the other databases come from the account's reach — `nullCatalogMeansCurrent=true` on `fastdoc.url` keeps the document to one database.
+**`generate-code` stops with `以下表不存在于数据库 (…): <表名>；该数据库共 N 张表: …`** — a table named in `codegen.tables` is missing (name, schema or database); the line lists the tables it found.
+
+**`generate-code` wrote classes for tables that are not in the database, or a PO has duplicated / foreign fields** — the account sees more than the intended schema: on MySQL other databases, on PostgreSQL other schemas. A table with the same name there is merged into the PO even when `codegen.tables` names it alone. Use a database-scoped account, `nullCatalogMeansCurrent=true` in `codegen.url` on MySQL, and an explicit `codegen.tables` allowlist for tables of other names.
+
+**`generate-doc` is missing tables, or a table's document lists foreign columns** — table names starting with `sys`, `user_`, `all_`, `system`, `mysql`, `pg_`, `dba_`, `information_schema` or `performance_schema` are always skipped, and `-Dfastdoc.includeSystemTables` / `-Dfastdoc.tablePattern` have no effect. On MySQL only the database named in `fastdoc.url` is documented; on PostgreSQL a table of the same name in another schema is merged into the document, as it is into a PO.
+
+**`generate-doc` fails with `不支持的输出格式: md，支持的格式: markdown, html, both`** — `fastdoc.format` takes `markdown`, `html` or `both`.
 
 **`init-data.sql` fails with `ERROR: type "idx_user_id" does not exist` (PostgreSQL) or `Index "IDX_ROLE_ID" already exists` (H2)** — follow the [dialect fixes and recovery workflow](database-setup.md), including an inventory of objects committed before a partial failure.
 
@@ -88,16 +99,20 @@ On PowerShell quote each `-D` argument. Keep `-Dfastddd-framework.version=1.1.3`
 
 **`sys_audit_log` stays empty; the log shows `审计日志入库失败，fallback到日志输出`** — the table cannot take the row: `Data too long for column 'method'` means `method` is still `VARCHAR(10)`; on PostgreSQL `column "success" is of type smallint but expression is of type boolean` means `success` is still `SMALLINT`. See the audit DDL in [database setup](database-setup.md#fresh-database-setup).
 
-**`POST /api/…` answers HTTP 500 with `Failed to store batch of 1 events to outbox` right after switching to `fastddd.event.mode=outbox`** — the event was raised before the aggregate ID existed. Follow the [event setup](#events-initenableeventtrue) above.
+**`POST /api/…` answers HTTP 500 with `message: 系统运行时异常`, and the log shows `Failed to store batch of 1 events to outbox`, right after switching to `fastddd.event.mode=outbox`** — the event was raised before the aggregate ID existed. On H2 the same request succeeds and the event is dropped without a row (INFO line `Outbox event already stored (idempotent skip, wrapped)`). Follow the [event setup](#events-initenableeventtrue) above.
 
-**The API documentation shows no endpoints** — Swagger UI: `Failed to load API definition` (`Fetch error response status is 500`), `Unable to render this definition` (`… does not specify a valid version field`) or `No operations defined in spec!`; knife4j: `Knife4j文档请求异常`. Three defects of the project as generated, each with its change: the missing `spring-security-core` dependency (security off only), `ApiDocsConfig.java`, and `fastddd.web.openapi.enabled: false`. With the response wrapper on (`fastddd.web.response-wrapper.enabled: true`) Swagger UI shows its built-in `Swagger Petstore` example instead, and `ResponseWrapperConfig.java` is the fourth change — [the API documentation reference](api-documentation.md).
+**The application does not start with `FastDDD 的接口文档配置有矛盾，应用没有启动。一共 N 处：`** — the numbered lines name the settings. Two usual causes: one switch is written under both of its names with different values, or with a value other than `true` or `false`. Remove one name or make the values equal. The names are listed in the [documentation reference](api-documentation.md#switches-that-disagree-stop-the-startup).
 
-**`/swagger-ui.html` (or the `/doc.html` address from the generated `README.md`) answers 401 or shows a blank page** — security is on and the address is not in the public list; the page that is public is `/swagger-ui/index.html`. In the intended development profile, add `/swagger-ui.html` and `/webjars/**` to its effective allowlist. Keep the existing entries because the property replaces the list. See the [documentation reference](api-documentation.md#security-on-the-addresses).
+**The API documentation pages answer 404** — the documentation is switched off in the configuration the running profile reads: the `prod` profile does it, and so does `springdoc.api-docs.enabled: false`. Write the library name for this: `fastddd.web.openapi.enabled: false` beside the generated `springdoc.api-docs.enabled: true` stops the startup instead. One WARN line `接口文档配置需要留意：` in the startup log means a setting takes no effect without stopping the start — the [documentation reference](api-documentation.md#turning-the-documentation-off) lists the cases.
+
+**The API documentation shows the text `You do not have permission to access this page`** — the knife4j production shield is on: `knife4j.production: true` or `fastddd.web.knife4j.production: true`. Set it to `false` or remove it in the development profile.
+
+**`/swagger-ui.html` answers 401 with security on** — the address is not in the public list; `/swagger-ui/index.html` is, and is the page to open. To make the short address reachable, add it to `fastddd.security.http.permit-all-paths` and keep the existing entries, because the property replaces the list — [Security on: the addresses](api-documentation.md#security-on-the-addresses).
 
 **An address that does not exist answers HTTP 500 `系统内部错误` instead of 404** — every request that gets past authentication and finds no handler does; check the path first.
 
 **The run fails with `modelType 必须是 ANEMIC 或 RICH`, `databaseType 必须是 mysql, postgresql 或 h2` or `init.language 不支持的语言: '…'（可选值: zh、en）`** — a parameter value outside the allowed set; the message lists the allowed values.
 
-**Startup fails with `expected single matching bean but found 2` for a Repository** — MyBatis registered a proxy for the Repository interface because `@MapperScan` lost its `annotationClass = Mapper.class` filter or was widened over the domain package. Restore the generated form; add `@Primary` to the `RepositoryImpl` only as a last resort.
+**Startup fails with `expected single matching bean but found 2`** — two classes implement one interface. For a Repository interface, MyBatis registered a proxy because `@MapperScan` lost its `annotationClass = Mapper.class` filter or was widened over the domain package: restore the generated form, and add `@Primary` to the `RepositoryImpl` only as a last resort. For `…SecurityPermissionService … found 2: appIdentityService,appPermissionService`, one class was made to implement both `SecurityIdentityService` and `SecurityPermissionService` while the generated `AppPermissionService` skeleton is still there: delete the skeleton, or keep one implementation of each interface as the [login templates](../../fastddd-development/references/local-rbac-login.md) do.
 
 **Re-running the goal fails with `目标目录已存在`** — the goal never merges into an existing project. Use the existing project for follow-up work, or choose a separate target.

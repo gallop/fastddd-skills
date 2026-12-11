@@ -1,6 +1,6 @@
 # fastddd-skills
 
-![License](https://img.shields.io/badge/license-Apache--2.0-blue) ![JDK](https://img.shields.io/badge/JDK-21-orange) ![FastDDD](https://img.shields.io/badge/FastDDD-Framework%201.1.3%20%C2%B7%20Tooling%201.0.7-brightgreen)
+![License](https://img.shields.io/badge/license-Apache--2.0-blue) ![JDK](https://img.shields.io/badge/JDK-21-orange) ![FastDDD](https://img.shields.io/badge/FastDDD-Framework%201.1.4%20%C2%B7%20Tooling%201.0.8-brightgreen)
 
 [English](README.md) | **简体中文**
 
@@ -54,7 +54,7 @@ cp -r fastddd-skills/skills/fastddd-init fastddd-skills/skills/fastddd-developme
 只问命令时，技能会给出完整命令和适用的后续步骤。明确要求创建项目时，会在工具链可用的情况下执行生成并编译：
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
   -Dinit.groupId=com.example \
   -Dinit.artifactId=shop \
   -Dinit.package=com.example.shop \
@@ -69,8 +69,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
 - **数据库表已经设计好了？** 直接说明。技能会切换到“表对齐”路线：先只读检查表结构，再按业务边界选择手工适配或对指定业务表运行 `generate-code`。新库、已有库和初始化中断分别按[数据库指南](skills/fastddd-init/references/database-setup.md)处理。
 - **非中文团队**：脚手架的注释、README 和提示信息默认是中文。直接要求英文脚手架，或者加 `-Dinit.language=en`。
 - **PowerShell**：每个 `-D` 参数都要加引号，否则会被拆开。技能会给出 PowerShell 写法。
-- **接口文档**：这两个版本下，生成的项目里 Swagger UI 和 knife4j 页面要先做三处小改动（不开 security 时加一个依赖、加一个类、改一个配置项；开了 response wrapper 时再加一个类）才会列出接口。问接口文档时，技能会给出具体做法。
-- **会看到的一条告警**：`目标 Framework 版本 1.1.3 未在兼容矩阵登记…`。插件 1.0.7 每次运行都会打印，这是已知的误报，生成的项目仍然锁定 Framework 1.1.3。
+- **接口文档**：生成的项目自带 Swagger UI（`/swagger-ui/index.html`）和 knife4j（`/doc.html`）两个页面，开不开 security 都会列出接口（ANEMIC 项目没有自己的接口，打开的是空分组）。想在某个环境把文档关掉，或者启动时停在 `FastDDD 的接口文档配置有矛盾`（同一个开关的两个名字写成了不同的值），问接口文档即可，技能会给出地址和开关。
 
 ### 2. 开发 —— `fastddd-development`
 
@@ -95,19 +94,31 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
 
 | | |
 |---|---|
-| Framework | `io.github.gallop.fastddd:*:1.1.3` |
-| Tooling | `io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7` |
+| Framework | `io.github.gallop.fastddd:*:1.1.4` |
+| Tooling | `io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8` |
 | 平台 | JDK 21 · Spring Boot 3.5.16 · Maven 3.9+ |
 
-技能按以上版本验证过：用 Maven Central 上的插件生成的项目可以编译，权限一致性测试模板在其中实跑过；`init-data.sql`、登录、响应格式、领域事件、Outbox、审计日志、`generate-code`、`generate-doc` 这些生成后的步骤，也在该项目里对着 MySQL 8.0 和 PostgreSQL 17 实跑过。两个接口文档页面用真实浏览器打开过：生成后的原样，以及按 `fastddd-init` skill 所述修改之后。
+技能按以上版本验证过。用 Maven Central 上的插件生成的项目——RICH 和 ANEMIC，H2、MySQL、PostgreSQL 三种方言，security 开和关，带领域事件，以及英文脚手架——都已编译，下面启动过的项目还打了包。表结构由手工执行脚本建好之后，在这些项目上实跑过的有：
 
-本地用户名密码登录另外在 H2 上跑过；以上验证都在 Windows 11 上完成。没有端到端验证过的部分：Oracle 和 SQL Server 数据库，缓存、搜索、监控模块对接外部服务，ANEMIC 模型和英文脚手架上的接口文档修复，以及 Docker 镜像构建。这些部分的内容依据插件参数和框架文档。
+- `init-data.sql`：H2、MySQL 8.0、PostgreSQL 17 各一遍（MySQL 用生成原样；PostgreSQL 按数据库指南修正之后；H2 改掉重名索引之后——审计列是在审计那几轮里单独放宽的）
+- 本地用户名密码登录：装上两份模板后，登录集成测试在上述三种数据库上各 7 项全过
+- 领域事件与 Outbox、审计日志：三种数据库各一遍
+- 响应格式（H2）和权限一致性测试模板
+- `generate-code`、`generate-doc`：对着 MySQL 8.0 和 PostgreSQL 17
+- 打包后的 MySQL、PostgreSQL 项目用 jar 和 dev 配置启动，连上对应的数据库并通过 HTTP 访问，security 开和关各一次
+- 打包后的 H2 项目在启动时用修正后的 `init-data.sql` 建表，再通过 HTTP 访问令牌接口：登录、用户信息、刷新、登出，以及用同一个签名密钥重启之后再访问一遍；框架自带的令牌存储和应用自己提供的存储各一次
+- 两个接口文档页面用无头模式的 Chrome 打开过：RICH 和 ANEMIC，security 开和关，英文脚手架，以及打开 response wrapper 和 Jackson 的情况
+- Linux 容器里，用 Claude Code 2.1.341，Maven 用预先准备好的仓库离线运行：`create-project` 评测（14 项检查全过），以及完整验收流程的三个阶段——21 项独立检查通过 20 项，评审阶段没有改动它的输入；没通过的那一项和当时用的上限见 [Skill 回归评测](#skill-回归评测)
+
+从 `init-data.sql` 到接口文档页面的各项在 Windows 11 上完成，最后一项在 Linux 容器里完成。没有端到端验证过的部分：Oracle 和 SQL Server 数据库，缓存、搜索、监控模块对接外部服务，knife4j 的 Basic 认证和界面设置开关的实际效果（开关清单取自框架源码），以及 Docker 镜像构建。这些部分的内容依据插件参数和框架的源码与文档。
 
 ## Skill 回归评测
 
 [本地登录生成用例](evals/create-project-login/README.md)让 Claude Code 根据自然语言创建带本地登录的 RICH 项目，再用仓库的测试独立验收生成产物。
 
 [完整验收流程](evals/cancel-order-item/README.md)继续在验收通过的项目上实现订单明细取消，再用新的只读会话评审实际改动。
+
+那次容器运行用的模型每个阶段大约要一百轮，完整验收流程因此暴露出两个限制。用例给 agent 的上限是 48 轮和 1800 秒；用这个模型时，有三次运行做完了工作却没有最终报告，卡在这些上限上，验收流程的两个 agent 阶段把上限放到 96 轮和 3600 秒才跑完。随后有一项取消检查没过：它让只有 `order:item:cancel` 权限的用户读回已取消的明细，而登录阶段已经按[权限模型](skills/fastddd-development/references/security-and-permissions.md)给详情接口加上了该资源的 view 权限。让这个用户同时拥有 view 权限后，同样七项检查全部通过。
 
 评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审和权限种子。两臂比较可运行 `claude plugin eval . --tag portable --no-publish`，差值只反映结果评分。单独验收 Skill 是否触发时，加 `--ablation none` 运行有插件臂，使触发检查计入得分。`maven` 用例还需要 Shell 沙箱（Linux 需安装 bubblewrap 和 socat，或使用 WSL2；原生 Windows 没有）、JDK 21、Maven 3.9+，以及用例自身无法授予的两项权限（Shell 和 Maven 仓库域名，用镜像时换成镜像域名）：`claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`。该用例检查生成的 POM、领域包、数据源和英文注释，通过 Maven 读取两个版本属性，并以退出码和日志验证编译，Maven 本地仓库为空时的下载时间计入用例超时。评审模型默认为 `haiku`，账号不可用时加 `--judge-model`。`review-cqrs` 的 `disallowed_tools` 需要 Claude Code 2.1.299 及以上版本。[Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
 

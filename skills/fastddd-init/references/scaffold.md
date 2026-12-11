@@ -1,6 +1,6 @@
 # Scaffold commands, parameters and output
 
-Verified baseline: Tooling 1.0.7 and Framework 1.1.3. See the [initialization workflow](../SKILL.md) for when to run these commands.
+Verified baseline: Tooling 1.0.8 and Framework 1.1.4. See the [initialization workflow](../SKILL.md) for when to run these commands.
 
 ## Commands
 
@@ -8,10 +8,10 @@ Replace the sample values with the current request's values. Supply `init.groupI
 
 ```bash
 # Minimal — ANEMIC + MySQL, all optional modules off
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project "-Dinit.fastdddVersion=1.1.3" "-Dinit.fastdddToolingVersion=1.0.7"
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project "-Dinit.fastdddVersion=1.1.4" "-Dinit.fastdddToolingVersion=1.0.8"
 
 # RICH + PostgreSQL + Event + Security + two bounded contexts
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
   -Dinit.groupId=com.example \
   -Dinit.artifactId=shop \
   -Dinit.package=com.example.shop \
@@ -20,8 +20,8 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
   -Dinit.enableEvent=true \
   -Dinit.enableSecurity=true \
   -Dinit.contexts=order_item,product \
-  -Dinit.fastdddVersion=1.1.3 \
-  -Dinit.fastdddToolingVersion=1.0.7
+  -Dinit.fastdddVersion=1.1.4 \
+  -Dinit.fastdddToolingVersion=1.0.8
 ```
 
 Run it from the chosen parent directory. The project is created in `<current dir>/<artifactId>` (or `<init.outputDir>/<artifactId>`). The target project directory must be absent. If it exists, inspect it and either use the existing project or select a different target.
@@ -29,7 +29,7 @@ Run it from the chosen parent directory. The project is created in `<current dir
 PowerShell — every `-D` argument must be quoted, or PowerShell splits it (`-Dinit .groupId=…`); continuation is a backtick:
 
 ```powershell
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project `
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project `
   "-Dinit.groupId=com.example" `
   "-Dinit.artifactId=shop" `
   "-Dinit.package=com.example.shop" `
@@ -38,8 +38,8 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project `
   "-Dinit.enableEvent=true" `
   "-Dinit.enableSecurity=true" `
   "-Dinit.contexts=order_item,product" `
-  "-Dinit.fastdddVersion=1.1.3" `
-  "-Dinit.fastdddToolingVersion=1.0.7"
+  "-Dinit.fastdddVersion=1.1.4" `
+  "-Dinit.fastdddToolingVersion=1.0.8"
 ```
 
 ## Parameters
@@ -53,7 +53,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project `
 | `init.modelType` | `ANEMIC` | `ANEMIC` or `RICH` |
 | `init.databaseType` | `mysql` | `mysql`, `postgresql` or `h2` |
 | `init.idStrategy` | `ASSIGN_ID` | MyBatis-Plus id type rendered into the config (`ASSIGN_ID` snowflake, `AUTO` auto-increment, …) |
-| `init.enableSecurity` | `false` | Adds the security starter, JWT config and an `AppIdentityService` skeleton |
+| `init.enableSecurity` | `false` | Adds the security starter, JWT config and two skeletons: `AppIdentityService` and `AppPermissionService` |
 | `init.enableCache` | `false` | Cache module (local cache by default) |
 | `init.enableEvent` | `false` | Event module, a `XxxCreatedEvent` per context, publishing in `RepositoryImpl.save()` |
 | `init.enableSearch` | `false` | Search module |
@@ -61,8 +61,8 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project `
 | `init.contexts` | none | Comma-separated context names — **RICH only** |
 | `init.tablePrefix` | `t_` | Prefix of the generated `@TableName` values |
 | `init.language` | `zh` | `zh` or `en`: language of generated comments, README, Swagger text, messages, config comments and seed display names. Console output of the plugin itself is always Chinese |
-| `init.fastdddVersion` | `1.1.3` | Framework version pinned in the generated `pom.xml` |
-| `init.fastdddToolingVersion` | `1.0.7` | Plugin version declared in the generated `pom.xml` for `generate-code` |
+| `init.fastdddVersion` | `1.1.4` | Framework version pinned in the generated `pom.xml` |
+| `init.fastdddToolingVersion` | `1.0.8` | Plugin version declared in the generated `pom.xml` for `generate-code` |
 | `init.springBootVersion` | `3.5.16` | |
 | `init.outputDir` | current dir | Parent directory; defaults to the project basedir when run inside a Maven project |
 
@@ -117,7 +117,7 @@ Resolve discrepancies before applying capability changes or reporting the scaffo
 
 ## What gets generated
 
-**Base files (always, 9)**: `pom.xml`, `README.md`, `Dockerfile`, `.gitignore`, `init-data.sql`, `application.yml`, `application-dev.yml`, `application-prod.yml`, and the startup class named after the artifactId (`shop` → `Shop.java`). With `init.enableSecurity=true` add `security/AppIdentityService.java` (10).
+**Base files (always, 9)**: `pom.xml`, `README.md`, `Dockerfile`, `.gitignore`, `init-data.sql`, `application.yml`, `application-dev.yml`, `application-prod.yml`, and the startup class named after the artifactId (`shop` → `Shop.java`). With `init.enableSecurity=true` add `security/AppIdentityService.java` and `security/AppPermissionService.java` (11). Both compile and the application starts with them; the identity skeleton throws `UnsupportedOperationException` from its two methods and the permission skeleton returns empty lists, so every login answers `认证失败` until `AppIdentityService` is implemented — see [Security: `init.enableSecurity=true`](post-generation.md#security-initenablesecuritytrue).
 
 **Per RICH context (10 files, 11 with events)** — example `order_item`:
 
@@ -145,7 +145,7 @@ Worth knowing in the generated files:
 
 - **Startup class**: `@SpringBootApplication` + `@MapperScan` + `@EnableApiResponseWrapper`. That last annotation is deprecated and inert (it makes the first `mvn compile` print a deprecation note) — the only switch for the wrapper is `fastddd.web.response-wrapper.enabled`; the annotation may stay or be deleted. RICH scans the whole base package filtered by `annotationClass = Mapper.class`; ANEMIC scans `<package>.mapper`. Keep the filter — it stops MyBatis from proxying the domain-layer Repository interfaces.
 - **`RepositoryImpl.save()`** back-fills the id with `((Number) po.getId()).longValue()` and treats an update of 0 rows as a concurrent-update conflict. Keep both when editing; a raw `(Long)` cast can fail at runtime.
-- **`pom.xml`**: `fast-ddd-model/web/crud` (+ `fast-ddd-application`, MapStruct for RICH) at the Framework version, one dependency per enabled module, and the `fastddd-maven-plugin` pre-configured for `generate-code` (`basePackage`; RICH also sets `modelType=RICH` and `enableCQRS=true`; `tables` and `tablePrefix` are not set).
-- **Console lines that need no action**: `RICH 模型自动启用 CQRS 模式` on every RICH run — only the `generate-code` configuration gets `enableCQRS=true`; the scaffold itself is the plain Controller + Service + Repository trio. With security: `Security SPI 骨架生成完成 (TODO 模式，完整 RBAC 请通过 Studio 生成)` — the skeleton is complete as generated; FastDDD Studio is a separate design tool and is not required (the [login prerequisites](post-generation.md#security-initenablesecuritytrue) are).
-- **Config**: port 8080, profile `dev` active, springdoc and knife4j for the API documentation — the pages show the endpoints after the [API documentation corrections](api-documentation.md). The datasource sits in **both** `application.yml` and `application-dev.yml` — the `dev` file wins under the default profile, so edit it and keep `application.yml` in sync. Defaults by `init.databaseType`: `mysql` → `jdbc:mysql://localhost:3306/<artifactId>?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai` (user `root`; the time zone is hard-coded); `postgresql` → `jdbc:postgresql://localhost:5432/<artifactId>` (user `postgres`); `h2` → in-memory `jdbc:h2:mem:testdb` (user `sa`, empty password, H2 console on). `application-prod.yml` only tunes the pool and logging and turns API docs off — it does not contain the datasource.
+- **`pom.xml`**: `fast-ddd-model/web/crud` (+ `fast-ddd-application`, MapStruct for RICH) and the module starters referenced through `${fastddd.version}`, one dependency per enabled module, and the `fastddd-maven-plugin` referenced through `${fastddd-tooling.version}` and pre-configured for `generate-code` (`basePackage`; RICH also sets `modelType=RICH` and `enableCQRS=true`; `tables` and `tablePrefix` are not set). Change a version by editing the two properties at the top.
+- **Console lines that need no action**: `RICH 模型自动启用 CQRS 模式` on every RICH run — only the `generate-code` configuration gets `enableCQRS=true`; the scaffold itself is the plain Controller + Service + Repository trio. With security: `Security SPI 骨架生成完成 (AppIdentityService + AppPermissionService，TODO 模式，完整 RBAC 请通过 Studio 生成)` — the skeletons compile as generated; FastDDD Studio is a separate design tool and is not required (the [login prerequisites](post-generation.md#security-initenablesecuritytrue) are).
+- **Config**: port 8080, profile `dev` active, springdoc and knife4j for the API documentation — both pages list the endpoints as generated, security on or off ([addresses and switches](api-documentation.md)). The datasource sits in **both** `application.yml` and `application-dev.yml` — the `dev` file wins under the default profile, so edit it and keep `application.yml` in sync. Defaults by `init.databaseType`: `mysql` → `jdbc:mysql://localhost:3306/<artifactId>?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai` (user `root`; the time zone is hard-coded); `postgresql` → `jdbc:postgresql://localhost:5432/<artifactId>` (user `postgres`); `h2` → in-memory `jdbc:h2:mem:testdb` (user `sa`, empty password, H2 console on). `application-prod.yml` only tunes the pool and logging and turns API docs off — it does not contain the datasource.
 - **`README.md`**: quick start and configuration notes. Its "generate code" section shows the `generate-code` RICH layout (flat layer packages), which differs from the per-context layout above.
