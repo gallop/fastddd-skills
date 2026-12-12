@@ -108,7 +108,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
 - 打包后的 MySQL、PostgreSQL 项目用 jar 和 dev 配置启动，连上对应的数据库并通过 HTTP 访问，security 开和关各一次
 - 打包后的 H2 项目在启动时用修正后的 `init-data.sql` 建表，再通过 HTTP 访问令牌接口：登录、用户信息、刷新、登出，以及用同一个签名密钥重启之后再访问一遍；框架自带的令牌存储和应用自己提供的存储各一次
 - 两个接口文档页面用无头模式的 Chrome 打开过：RICH 和 ANEMIC，security 开和关，英文脚手架，以及打开 response wrapper 和 Jackson 的情况
-- Linux 容器里，用 Claude Code 2.1.341，Maven 用预先准备好的仓库离线运行：`create-project` 评测（14 项检查全过），以及完整验收流程的三个阶段——21 项独立检查通过 20 项，评审阶段没有改动它的输入；没通过的那一项和当时用的上限见 [Skill 回归评测](#skill-回归评测)
+- Linux 容器里，用 Claude Code 2.1.341，Maven 用预先准备好的仓库离线运行：`create-project` 评测（14 项检查全过），以及完整验收流程，共跑了两次——第一次 21 项独立检查通过 20 项，第二次用提交后的用例和检查 21 项全过，两次评审阶段都没有改动它的输入；第一次没通过的那一项和当时用的上限见 [Skill 回归评测](#skill-回归评测)
 
 从 `init-data.sql` 到接口文档页面的各项在 Windows 11 上完成，最后一项在 Linux 容器里完成。没有端到端验证过的部分：Oracle 和 SQL Server 数据库，缓存、搜索、监控模块对接外部服务，knife4j 的 Basic 认证和界面设置开关的实际效果（开关清单取自框架源码），以及 Docker 镜像构建。这些部分的内容依据插件参数和框架的源码与文档。
 
@@ -120,7 +120,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
 
 那次 4 核容器运行用的模型每个阶段大约要一百轮（按评测统计的轮数计），暴露出三个用例的上限问题，现已放宽：`create-project-login`、`create-project-login-split-coordinates` 和 `cancel-order-item` 给 agent 的上限从 48 轮和 1800 秒改为 96 轮和 3600 秒。旧上限下有三次运行做完了工作却没有最终报告：登录用例 `create-project-login` 一次（时间上限），`create-project-login-split-coordinates` 两次（轮数上限）。放宽后，验收流程的登录阶段用了 107 轮和 1685 秒跑完，取消阶段只在放宽后的上限下跑过（103 轮，1312 秒）；评测统计的轮数与轮数上限比较的并不是同一个数。`create-project-login-split-coordinates` 还没有按新上限运行过。四个便携用例的 `timeout_seconds` 写明实际运行时用的 900 秒。
 
-取消检查改为让拥有应用种子中全部权限的用户读回明细，因为登录阶段会按[权限模型](skills/fastddd-development/references/security-and-permissions.md)给详情接口加上该资源的 view 权限；容器运行里让只持有 `order:item:cancel` 的用户读回时，这项检查没有通过。修改后的检查在 Windows 11 上针对那次运行的取消改动跑过，14 项全部通过，取消改动应用在用同一套脚手架和模板生成的项目上。
+取消检查改为让拥有应用种子中全部权限的用户读回明细，因为登录阶段会按[权限模型](skills/fastddd-development/references/security-and-permissions.md)给详情接口加上该资源的 view 权限；第一次容器运行里让只持有 `order:item:cancel` 的用户读回时，这项检查没有通过。修改后的检查先在 Windows 11 上针对那次运行的取消改动跑过，取消改动应用在用同一套脚手架和模板生成的项目上，14 项全部通过。随后用提交后的用例和检查在容器里重跑完整流程，21 项独立检查全过；重跑那次的登录阶段没有给详情接口加权限，所以没有遇到这个冲突，登录阶段用了 37 轮和 247 秒，取消阶段 60 轮和 587 秒。
 
 评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审和权限种子。两臂比较可运行 `claude plugin eval . --tag portable --no-publish`，差值只反映结果评分。单独验收 Skill 是否触发时，加 `--ablation none` 运行有插件臂，使触发检查计入得分。`maven` 用例还需要 Shell 沙箱（Linux 需安装 bubblewrap 和 socat，或使用 WSL2；原生 Windows 没有）、JDK 21、Maven 3.9+，以及用例自身无法授予的两项权限（Shell 和 Maven 仓库域名，用镜像时换成镜像域名）：`claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`。该用例检查生成的 POM、领域包、数据源和英文注释，通过 Maven 读取两个版本属性，并以退出码和日志验证编译，Maven 本地仓库为空时的下载时间计入用例超时。评审模型默认为 `haiku`，账号不可用时加 `--judge-model`。`review-cqrs` 的 `disallowed_tools` 需要 Claude Code 2.1.299 及以上版本。[Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
 
