@@ -118,7 +118,9 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
 
 [完整验收流程](evals/cancel-order-item/README.md)继续在验收通过的项目上实现订单明细取消，再用新的只读会话评审实际改动。
 
-那次容器运行用的模型每个阶段大约要一百轮，完整验收流程因此暴露出两个限制。用例给 agent 的上限是 48 轮和 1800 秒；用这个模型时，有三次运行做完了工作却没有最终报告，卡在这些上限上，验收流程的两个 agent 阶段把上限放到 96 轮和 3600 秒才跑完。随后有一项取消检查没过：它让只有 `order:item:cancel` 权限的用户读回已取消的明细，而登录阶段已经按[权限模型](skills/fastddd-development/references/security-and-permissions.md)给详情接口加上了该资源的 view 权限。让这个用户同时拥有 view 权限后，同样七项检查全部通过。
+那次 4 核容器运行用的模型每个阶段大约要一百轮（按评测统计的轮数计），暴露出三个用例的上限问题，现已放宽：`create-project-login`、`create-project-login-split-coordinates` 和 `cancel-order-item` 给 agent 的上限从 48 轮和 1800 秒改为 96 轮和 3600 秒。旧上限下有三次运行做完了工作却没有最终报告：登录用例 `create-project-login` 一次（时间上限），`create-project-login-split-coordinates` 两次（轮数上限）。放宽后，验收流程的登录阶段用了 107 轮和 1685 秒跑完，取消阶段只在放宽后的上限下跑过（103 轮，1312 秒）；评测统计的轮数与轮数上限比较的并不是同一个数。`create-project-login-split-coordinates` 还没有按新上限运行过。四个便携用例的 `timeout_seconds` 写明实际运行时用的 900 秒。
+
+取消检查改为让拥有应用种子中全部权限的用户读回明细，因为登录阶段会按[权限模型](skills/fastddd-development/references/security-and-permissions.md)给详情接口加上该资源的 view 权限；容器运行里让只持有 `order:item:cancel` 的用户读回时，这项检查没有通过。修改后的检查在 Windows 11 上针对那次运行的取消改动跑过，14 项全部通过，取消改动应用在用同一套脚手架和模板生成的项目上。
 
 评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审和权限种子。两臂比较可运行 `claude plugin eval . --tag portable --no-publish`，差值只反映结果评分。单独验收 Skill 是否触发时，加 `--ablation none` 运行有插件臂，使触发检查计入得分。`maven` 用例还需要 Shell 沙箱（Linux 需安装 bubblewrap 和 socat，或使用 WSL2；原生 Windows 没有）、JDK 21、Maven 3.9+，以及用例自身无法授予的两项权限（Shell 和 Maven 仓库域名，用镜像时换成镜像域名）：`claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`。该用例检查生成的 POM、领域包、数据源和英文注释，通过 Maven 读取两个版本属性，并以退出码和日志验证编译，Maven 本地仓库为空时的下载时间计入用例超时。评审模型默认为 `haiku`，账号不可用时加 `--judge-model`。`review-cqrs` 的 `disallowed_tools` 需要 Claude Code 2.1.299 及以上版本。[Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
 

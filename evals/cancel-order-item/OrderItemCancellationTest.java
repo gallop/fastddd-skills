@@ -17,13 +17,16 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -55,12 +58,11 @@ class OrderItemCancellationTest {
     }
 
     @Test
-    void userWithCancelPermissionCanCancelCreatedItemAndReadItBack() throws Exception {
+    void userWithCancelPermissionCanCancelCreatedItemAndTheDetailEndpointReadsItBack() throws Exception {
         long id = insertItem("created");
-        String bearer = loginWithPermission(CANCEL_PERMISSION);
-        assertCancelled(cancel(id, bearer));
+        assertCancelled(cancel(id, loginWithPermission(CANCEL_PERMISSION)));
         assertEquals("cancelled", persistedStatus(id));
-        mvc.perform(get(ITEMS + "/{id}", id).header(HttpHeaders.AUTHORIZATION, bearer))
+        mvc.perform(get(ITEMS + "/{id}", id).header(HttpHeaders.AUTHORIZATION, loginWithEveryPermission()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("cancelled"))
                 .andExpect(jsonPath("$.data.name").value("cancel-check-" + id));
@@ -175,6 +177,48 @@ class OrderItemCancellationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.data.permissions", hasItem(permission)))
+                .andReturn().getResponse().getContentAsByteArray();
+        String bearer = "Bearer " + json.readTree(reply).path("data").path("accessToken").asText();
+        mvc.perform(get("/api/auth/userinfo").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.roles", hasItem(role)))
+                .andExpect(jsonPath("$.data.roles", not(hasItem("ADMIN"))));
+        return bearer;
+    }
+
+    /**
+     * Logs in a user whose role holds every permission of the application seed, so that the readback does not
+     * depend on which code the project put on the detail endpoint.
+     */
+    private String loginWithEveryPermission() throws Exception {
+        List<String> seeded = jdbc.queryForList("""
+                SELECT permission_code FROM sys_permission
+                WHERE permission_code IS NOT NULL AND status = 1 AND deleted = 0
+                """, String.class);
+        assertFalse(seeded.isEmpty(), "Expected the application seed to define permissions");
+        String suffix = UUID.randomUUID().toString();
+        String user = "reader-" + suffix;
+        String role = "reader-probe-" + suffix;
+        String password = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO sys_user (username, password) VALUES (?, ?)", user, passwords.encode(password));
+        jdbc.update("INSERT INTO sys_role (role_code, role_name) VALUES (?, ?)", role, role);
+        int granted = jdbc.update("""
+                INSERT INTO sys_role_permission (role_id, permission_id)
+                SELECT r.id, p.id FROM sys_role r CROSS JOIN sys_permission p
+                WHERE r.role_code = ? AND p.permission_code IS NOT NULL AND p.status = 1 AND p.deleted = 0
+                """, role);
+        assertEquals(seeded.size(), granted, "Expected the role to receive every seeded permission");
+        jdbc.update("""
+                INSERT INTO sys_user_role (user_id, role_id)
+                SELECT u.id, r.id FROM sys_user u CROSS JOIN sys_role r
+                WHERE u.username = ? AND r.role_code = ?
+                """, user, role);
+        // Two codes the other checks rely on: their presence shows that the grants reached the token.
+        byte[] reply = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(Map.of("username", user, "password", password))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.permissions", hasItems("system:user:view", CANCEL_PERMISSION)))
                 .andReturn().getResponse().getContentAsByteArray();
         String bearer = "Bearer " + json.readTree(reply).path("data").path("accessToken").asText();
         mvc.perform(get("/api/auth/userinfo").header(HttpHeaders.AUTHORIZATION, bearer))

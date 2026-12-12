@@ -5,6 +5,7 @@ execution:
   allowed_tools: [Read, Glob, Grep, Skill]
   disallowed_tools: [Bash, PowerShell, Edit, Write, Agent]
   max_turns: 10
+  timeout_seconds: 900
   prompt: |
     请只读评审一个由 generate-code 生成的 FastDDD 1.1.4 RICH CQRS 项目。OrderRepository 位于 infrastructure.persistence。这次改动在领域类 Order.java 第 18 行引入了持久化 OrderMapper，并在 cancel() 里直接调用 updateById()。请评审 OrderRepository 的包位置和这次依赖变化，给出依据和修复方向。
 graders:

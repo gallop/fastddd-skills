@@ -28,7 +28,7 @@ CANCEL_TESTS = {
     'com.example.shop.security.OrderItemCancellationTest': (
         EVALS / CANCEL / 'OrderItemCancellationTest.java',
         {
-            'userWithCancelPermissionCanCancelCreatedItemAndReadItBack',
+            'userWithCancelPermissionCanCancelCreatedItemAndTheDetailEndpointReadsItBack',
             'aSecondCancelSucceedsWithTheSameItem',
             'closedItemIsRejectedAndUnchanged',
             'activeItemIsRejectedAndUnchanged',
