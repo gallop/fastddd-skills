@@ -1,6 +1,6 @@
 # fastddd-skills
 
-![License](https://img.shields.io/badge/license-Apache--2.0-blue) ![JDK](https://img.shields.io/badge/JDK-21-orange) ![FastDDD](https://img.shields.io/badge/FastDDD-Framework%201.1.3%20%C2%B7%20Tooling%201.0.7-brightgreen)
+![License](https://img.shields.io/badge/license-Apache--2.0-blue) ![JDK](https://img.shields.io/badge/JDK-21-orange) ![FastDDD](https://img.shields.io/badge/FastDDD-Framework%201.1.4%20%C2%B7%20Tooling%201.0.8-brightgreen)
 
 **English** | [简体中文](README.zh-CN.md)
 
@@ -54,7 +54,7 @@ Describe the project in one sentence, in your own language:
 For a command request, the skill gives the exact command and applicable follow-up steps. For a request to create the project, it runs the scaffold and compiles it when the toolchain is available:
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
   -Dinit.groupId=com.example \
   -Dinit.artifactId=shop \
   -Dinit.package=com.example.shop \
@@ -69,8 +69,7 @@ Things worth knowing:
 - **Tables already designed?** Say so. The skill switches to the table-alignment route: read-only inspection, PO column conventions, and schema-based `generate-code` for an explicit set of business tables. The [database guide](skills/fastddd-init/references/database-setup.md) covers fresh setups and migration of existing or partially initialized databases.
 - **Non-Chinese team?** The scaffold's comments, README and messages are Chinese by default. Ask for an English scaffold, or pass `-Dinit.language=en`.
 - **PowerShell**: quote every `-D` argument, or PowerShell splits it. The skill gives the PowerShell form.
-- **API documentation**: with these versions the generated project's Swagger UI and knife4j pages show no endpoints until three small changes are made (a dependency when security is off, one class, one setting; one more class when the response wrapper is on). The skill gives them when you ask for the documentation.
-- **A warning you will see**: `目标 Framework 版本 1.1.3 未在兼容矩阵登记…` ("target Framework version 1.1.3 is not registered in the compatibility matrix"). Plugin 1.0.7 prints it on every run; it is a known false alarm and the generated project pins Framework 1.1.3.
+- **API documentation**: as generated, the project serves Swagger UI at `/swagger-ui/index.html` and knife4j at `/doc.html`, and both list its endpoints — with security on or off; an ANEMIC project has no endpoints of its own and opens on an empty group. Ask about the documentation to switch it off in a profile, or when the startup stops on `FastDDD 的接口文档配置有矛盾` (one switch written with two disagreeing values); the skill gives the addresses and the switches.
 
 ### 2. Develop — `fastddd-development`
 
@@ -95,13 +94,23 @@ A PRD is not required. Each task needs its own inputs: the table columns or DDL,
 
 | | |
 |---|---|
-| Framework | `io.github.gallop.fastddd:*:1.1.3` |
-| Tooling | `io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7` |
+| Framework | `io.github.gallop.fastddd:*:1.1.4` |
+| Tooling | `io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8` |
 | Platform | JDK 21 · Spring Boot 3.5.16 · Maven 3.9+ |
 
-The skills were verified against these versions: a project generated from the Maven Central plugin compiles, the permission-consistency test template was run inside it, and the post-generation steps — `init-data.sql`, login, the response contract, domain events, the Outbox, audit logging, `generate-code`, `generate-doc` — were exercised on that project against MySQL 8.0 and PostgreSQL 17. The two API documentation pages were opened in a real browser, as generated and with the changes the `fastddd-init` skill describes.
+The skills were verified against these versions. Projects generated from the Maven Central plugin — RICH and ANEMIC, for the H2, MySQL and PostgreSQL dialects, with security on and off, with events, and in English — were compiled, and the ones started in the runs below were also packaged. On them, with the schema applied by hand, these were run:
 
-The local password login workflow was also exercised on H2, and all of these runs were made on Windows 11. Not exercised end to end: Oracle and SQL Server as databases, the cache, search and monitor modules against their external services, the API documentation changes on ANEMIC and on English scaffolds, and the Docker image build. For those, the skills pass on what the plugin's parameters and the framework's documentation state.
+- `init-data.sql` on H2, MySQL 8.0 and PostgreSQL 17 (MySQL as shipped; PostgreSQL after the corrections the database guide gives; H2 after its index rename — the audit column was widened separately for the audit runs)
+- the local password login with the two templates and its integration test: 7 of 7 on each of those three databases
+- domain events and the Outbox, and audit logging, on each of the three
+- the response contract (H2) and the permission-consistency test template
+- `generate-code` and `generate-doc` against MySQL 8.0 and PostgreSQL 17
+- the packaged MySQL and PostgreSQL projects, started from the jar with their dev profile against those servers, with security on and off, answering over HTTP
+- the token endpoints of a packaged H2 project over HTTP, its tables created from the corrected `init-data.sql` at startup: login, userinfo, refresh and logout, also after a restart with the same signing secret, with the framework's token store and with one supplied by the application
+- both API documentation pages in a headless Chrome: RICH and ANEMIC, security on and off, the English scaffold, and with the response wrapper and Jackson switched on
+- in a Linux container, with Claude Code 2.1.341 and Maven working offline from a prepared repository: the `create-project` eval (14 of 14 checks) and the full acceptance workflow, run twice — 20 of its 21 independent checks passed in the first run and all 21 in a second run on the committed cases and checks, and the review left its inputs unchanged both times; what failed in the first run and the limits used are under [Skill regression cases](#skill-regression-cases)
+
+The runs down to the API documentation pages were made on Windows 11, the last one in a Linux container. Not exercised end to end: Oracle and SQL Server as databases, the cache, search and monitor modules against their external services, the effect of knife4j Basic authentication and interface settings (their switches are listed from the framework's source), and the Docker image build. For those, the skills pass on what the plugin's parameters and the framework's source and documentation state.
 
 ## Skill regression cases
 
@@ -109,12 +118,17 @@ The [generate-and-verify login case](evals/create-project-login/README.md) asks 
 
 The [full acceptance workflow](evals/cancel-order-item/README.md) uses the verified project to exercise the order item cancellation change and a fresh read-only review of its actual diff.
 
+A 4-CPU container run with a model that used about a hundred turns per stage, as the eval counts them, showed the limits of three cases, now raised: `create-project-login`, `create-project-login-split-coordinates` and `cancel-order-item` give an agent 96 turns and 3600 s instead of 48 and 1800 s. At the old limits three runs had the work done and lost the final report: the login case once, at the time limit, and the split-coordinates case twice, at the turn limit. At the higher limits the workflow's login stage finished after 107 turns and 1685 s, and its cancellation stage has run only there (103 turns, 1312 s); the eval's turn count is not the number a turn limit is compared with. `create-project-login-split-coordinates` has not run at the new limits. The four portable cases now state the 900 s they were run with.
+
+The cancellation checks read the item back as a user who holds every permission in the application seed, because the login stage puts the resource's view permission on the detail endpoint, as the [permission model](skills/fastddd-development/references/security-and-permissions.md) lays out; with a reader holding only `order:item:cancel`, that check failed in the first container run. The revised checks passed 14 of 14 on Windows 11 against that run's cancellation change, applied to a project built from the same scaffold and templates. A second container run on the committed cases and checks then passed the workflow with all 21 independent checks; its login stage had left the detail endpoint unguarded, so the conflict did not arise there; that stage took 37 turns and 247 s, the cancellation stage 60 turns and 587 s.
+
 The eval suite checks skill selection and outcomes for project creation, PostgreSQL recovery, read-only CQRS review, and permission seeds. Compare the read-only outcomes with `claude plugin eval . --tag portable --no-publish`. For a release check that requires the Skill invocation to pass, add `--ablation none` to score the with-plugin arm, including its invocation checks. The `maven` case needs a shell sandbox (Linux with bubblewrap and socat, or WSL2; native Windows has none), JDK 21, Maven 3.9+, and two grants a case cannot give itself, the shell and the Maven repository's host (a mirror needs its own): `claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`. It checks the generated POM, domain packages, datasource and English comment, reads both version pins through Maven, and verifies the compile exit code and log, so a cold Maven repository counts against the case timeout. The judge model defaults to `haiku`; pass `--judge-model` when your account cannot use it. `disallowed_tools` in `review-cqrs` needs Claude Code 2.1.299 or later. [Claude Code plugin evals](https://code.claude.com/docs/en/plugin-evals)
 
 ## Documentation
 
 - [FastDDD Framework](https://github.com/gallop/fastddd-framework) — guides under `docs/`
 - [FastDDD Tooling](https://github.com/gallop/fastddd-tooling) — `init-project`, `generate-code`, `generate-doc`
+- [Changelog](CHANGELOG.md) — what changed in each version
 
 ## Contributing
 

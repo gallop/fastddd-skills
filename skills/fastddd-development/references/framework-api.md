@@ -52,14 +52,23 @@ entity.setId((Long) po.getId());
 
 `ApiResponse<T>` serializes as `{"code", "message", "data", "timestamp", "success", "failure"}`; a business error adds `errCode`.
 
-| Situation | HTTP status | Body (FastDDD 1.1.3) |
+| Situation | HTTP status | Body (FastDDD 1.1.4) |
 |---|---|---|
-| `ApiResponse.success(data)` | 200 | `code: 200`, payload in `data`, `success: true` |
-| `BusinessException(code, message)` | 400 | `code: 400`, the string code in `errCode` |
-| `BusinessException(404, message)` / `(500, …)` | 404 / 500 | any other numeric code is sent as 400 |
+| `ApiResponse.success(data)` | 200 | `code: 200`, `message: 操作成功` (`Success` with `Accept-Language: en`), payload in `data`, `success: true`, `failure: false` |
+| `BusinessException("CODE", message)` | 400 | `code: 400`, the string code in `errCode` |
+| `BusinessException(404, message)` / `(500, …)` | 404 / 500 | `code: 404` / `code: 500`; any other numeric code (409, 418, …) is sent as 400 in the status and in `code` |
+| `IllegalArgumentException` thrown by a Controller | 400 | `code: 400`, `message: 参数错误: <exception message>` |
+| Request body that fails `@Valid` validation | 400 | `code: 400`, `message: 参数校验失败: <field messages joined by "; ">` |
+| `IllegalStateException` thrown by a Controller | 500 | `code: 500`, `message: 系统状态异常: <exception message>` |
+| Any other runtime exception thrown by a Controller, a failed SQL statement included | 500 | `code: 500`, `message: 系统运行时异常` — the exception's message is not in the body |
+| Checked exception thrown by a Controller | 500 | `code: 500`, `message: 系统内部错误` |
 | Request without a valid token on a protected endpoint | 401 | `code: 401`, `message: 未认证，请先登录`, `path` |
+| Authenticated user without the required role or permission | 403 | `code: 403`, `message: 权限不足，拒绝访问`, `path` |
 | Request to an address that has no handler and is not stopped by authentication | **500** | `code: 500`, `message: 系统内部错误` — there is no 404 |
 | Public address called with a method it does not map (`GET /api/auth/code/send`) | 500 | same |
+| API documentation addresses while they are switched off | 404 | empty body |
 | Failed login (`POST /api/auth/login`) | **200** | `code: 401`, `message: 认证失败`, `data: null` |
 
 The login status is the one to watch: a client that checks only the HTTP status treats a failed login as success. Branch on `code` instead.
+
+The `message` texts above are the Chinese ones. `Accept-Language: en` gets the English texts (`Success`, `Runtime error occurred`). Without the header the server's default locale decides: on a JVM started with a Chinese or any other non-English default the texts are Chinese; on a JVM with an English default — the usual case on Linux servers and in containers — every request gets the English texts, `Accept-Language: zh` included, because the lookup falls back through the JVM's locale before the Chinese base bundle. Checked on 1.1.4 with the JVM started under `zh_CN`, `en_US` and `fr_FR`. MockMvc requests start with the locale `en`, so a test that sends no header sees the English texts. Where Chinese messages are required, start the JVM with `-Duser.language=zh -Duser.country=CN`. Branch on `code` and `errCode`, never on `message`.

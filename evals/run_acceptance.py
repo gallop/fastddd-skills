@@ -28,7 +28,7 @@ CANCEL_TESTS = {
     'com.example.shop.security.OrderItemCancellationTest': (
         EVALS / CANCEL / 'OrderItemCancellationTest.java',
         {
-            'userWithCancelPermissionCanCancelCreatedItemAndReadItBack',
+            'userWithCancelPermissionCanCancelCreatedItemAndTheDetailEndpointReadsItBack',
             'aSecondCancelSucceedsWithTheSameItem',
             'closedItemIsRejectedAndUnchanged',
             'activeItemIsRejectedAndUnchanged',
@@ -68,7 +68,7 @@ def prepare_maven(toolchain: Path, cache: Path | None, offline: bool) -> tuple[s
     print(version.strip(), flush=True)
     distribution = Path(home.group(1).strip())
     runtime = toolchain / 'maven-runtime'
-    for folder in ('bin', 'boot', 'lib'):
+    for folder in ('bin', 'boot', 'conf', 'lib'):   # bin/m2.conf loads ${maven.conf}/logging, so conf/ must exist
         shutil.copytree(distribution / folder, runtime / folder)
     settings = toolchain / 'maven-public-settings.xml'
     settings.write_text('<settings/>\n', encoding='utf-8')

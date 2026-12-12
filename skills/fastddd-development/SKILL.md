@@ -26,7 +26,7 @@ When the task requires work with repository files, read the effective Maven modu
 | **RICH scaffold** | Per-context `domain/application/infrastructure/interfaces` packages. The generated Repository port is in the domain and the Converter and Mapper are in infrastructure. Extend the existing aggregate and service. |
 | **Flat RICH/CQRS codegen** | Flat `domain/application/infrastructure` packages with command/query handlers and split Controllers. The generated Repository interface is in `infrastructure.persistence`. Review dependencies and use-case boundaries for this layout. The per-context Repository location is not a review requirement for it. |
 
-`@RequiresPermission`, `@Audited`, `@MaskedField` and `AdminGuard` are project-level patterns. Detect the project's actual authorization and audit mechanism before recommending or writing those types. Framework/API examples target Framework **1.1.3**, JDK 21 and Maven 3.9+. Confirm the current project's APIs before applying them to a different version.
+`@RequiresPermission`, `@Audited`, `@MaskedField` and `AdminGuard` are project-level patterns. Detect the project's actual authorization and audit mechanism before recommending or writing those types. Framework/API examples target Framework **1.1.4**, JDK 21 and Maven 3.9+. Confirm the current project's APIs before applying them to a different version.
 
 ## Implementation and verification
 
@@ -41,7 +41,7 @@ When the task requires work with repository files, read the effective Maven modu
 - [Framework API](references/framework-api.md) — exceptions, typed IDs, `BasePO`, `IdCodec`, response envelope.
 - [Cross-aggregate patterns](references/cross-aggregate-patterns.md) — queries, transaction boundaries, BFF and durable orchestration.
 - [Security and permissions](references/security-and-permissions.md) — startup SPIs, filter-chain variants, authorization, seeds and smoke tests.
-- [Local password login](references/local-rbac-login.md) — when asked to implement local login against the scaffold RBAC tables, apply the tested Java template and run its integration test.
+- [Local password login](references/local-rbac-login.md) — when asked to implement local login against the scaffold RBAC tables, apply the two tested Java templates and run the integration test.
 - [External integrations](references/external-integrations.md) — webhooks, external calls and optional services.
 - [Frontend integration](references/frontend-integration.md) — response contracts and project-specific SSO flows.
 - [Review checklists](references/review-checklists.md) — REV-001 through REV-016, selected according to the identified layout and change.

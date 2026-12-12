@@ -1,16 +1,18 @@
 # Implement local password login
 
-Use this workflow when the user asks to implement username/password login with the FastDDD scaffold's own RBAC tables. The tested baseline is Framework 1.1.3, Tooling 1.0.7, JDK 21 and a generated RICH project; the smoke test was run on H2, MySQL 8.0 and PostgreSQL 17.
+Use this workflow when the user asks to implement username/password login with the FastDDD scaffold's own RBAC tables. The tested baseline is Framework 1.1.4, Tooling 1.0.8, JDK 21 and a generated RICH project; the smoke test was run on H2, MySQL 8.0 and PostgreSQL 17.
 
-For a module-only request, verify the Security starter, JWT configuration and generated identity SPI, then report the [remaining login prerequisites](../../fastddd-init/references/post-generation.md#security-initenablesecuritytrue). For working login, complete the implementation and test below.
+For a module-only request, verify the Security starter, JWT configuration and the two generated security SPIs, then report the [remaining login prerequisites](../../fastddd-init/references/post-generation.md#security-initenablesecuritytrue). For working login, complete the implementation and test below.
 
-## Install the template
+## Install the templates
 
-1. Inspect the runnable application's POM, security configuration and schema. Confirm the two security SPIs, the JDBC datasource and the five `sys_*` tables used by the [template](../assets/local-rbac/AppIdentityService.java). It expects numeric IDs, active status `1`, deletion flag `0` and BCrypt hashes in `sys_user.password`. For a different version, schema, or existing SPI implementation, adapt the integration to the project's actual contracts. Projects using an external identity provider follow their existing authentication route.
-2. In a scaffold with the generated TODO only, replace `src/main/java/<base package>/security/AppIdentityService.java` with the template. Change its Java package to match the application. The same component implements `SecurityIdentityService` and `SecurityPermissionService`. Confirm each SPI resolves to exactly one project implementation. Use the starter's password encoder, login endpoints and filter chain.
+1. Inspect the runnable application's POM, security configuration and schema. Confirm the two security SPIs, the JDBC datasource and the five `sys_*` tables used by the [identity template](../assets/local-rbac/AppIdentityService.java) and the [permission template](../assets/local-rbac/AppPermissionService.java). They expect numeric IDs, active status `1`, deletion flag `0` and BCrypt hashes in `sys_user.password`. For a different version, schema, or existing SPI implementation, adapt the integration to the project's actual contracts. Projects using an external identity provider follow their existing authentication route.
+2. In a scaffold with the generated skeletons, replace both files in `src/main/java/<base package>/security/` with the two templates: `AppIdentityService.java` and `AppPermissionService.java`. Change their Java package to match the application. Each class implements one SPI; the identity service asks the permission service for the grants, so both read the same rows. Leave no third class behind: the generated skeleton left in place, or one class written for both SPIs, gives two beans of `SecurityPermissionService` and the application does not start. Use the starter's password encoder, login endpoints and filter chain.
 3. Apply the [database setup](../../fastddd-init/references/database-setup.md) for the intended database state and configure `JWT_SECRET` from the environment. The scaffold's `application.yml` reads that variable, and the framework refuses to start without at least 64 bytes of random data in it (see the [security reference](security-and-permissions.md)). The seed creates roles and permissions. A real account must be provisioned through the project's approved process. On a fresh development database, use the generated seed's commented user and role insert examples with a generated BCrypt hash and the minimum role needed. Keep credentials and account inserts out of committed seeds. Existing environments use their own migrations and provisioning.
 
-   For the H2 scaffold the development database is empty at every start. Keep those statements in a file outside `src/main/resources`, for example `local-dev-user.sql` next to the `pom.xml` of the runnable application module, and list that file in `.gitignore`. With these keys merged into the `spring` block of that module's `application-dev.yml`, the dev profile applies the corrected `init-data.sql` and then that file on each startup:
+   **The H2 scaffold's `init-data.sql` needs two corrections**, both made in `src/main/resources/init-data.sql`: rename the second `idx_role_id` — the one inside `sys_role_permission` — to `idx_role_permission_role_id`, and widen `sys_audit_log.method` to `VARCHAR(200)`. Without the first, the smoke test ends with 7 errors (`Index "IDX_ROLE_ID" already exists`). Without the second, login works and the smoke test passes, but every login adds one WARN line to the log, `审计日志入库失败，fallback到日志输出`: login itself is audited, and `AuthController.login` does not fit `VARCHAR(10)`. The corrections for the other engines are in the database setup linked above.
+
+   For the H2 scaffold the development database is empty at every start. Keep the account and grant statements in a file outside `src/main/resources`, for example `local-dev-user.sql` next to the `pom.xml` of the runnable application module, and list that file in `.gitignore`. With these keys merged into the `spring` block of that module's `application-dev.yml`, the dev profile applies the corrected `init-data.sql` and then that file on each startup:
 
    ```yaml
    datasource:
@@ -26,11 +28,32 @@ For a module-only request, verify the Security starter, JWT configuration and ge
 
    The `sys_user` row alone is enough to log in and call `/api/auth/userinfo`. Add the `sys_user_role` statement for the endpoints under development; `ADMIN` carries the system permission grants of the seed. Generate the hash with `new BCryptPasswordEncoder().encode(<password>)`, for example from a throwaway test that prints it, and delete that test.
 
-The template reads grants through `sys_user_role` and `sys_role_permission`, filtering out inactive or deleted users, roles, permissions and deleted associations. Permission codes use `module:resource:operation`; a role code such as `ADMIN` maps to `ROLE_ADMIN` for method authorization. A system that uses other code formats should keep permission strings separate from Spring Security's `ROLE_` namespace.
+Both templates read grants through `sys_user_role` and `sys_role_permission`, filtering out inactive or deleted users, roles, permissions and deleted associations. Permission codes use `module:resource:operation`; a role code such as `ADMIN` maps to `ROLE_ADMIN` for method authorization. A system that uses other code formats should keep permission strings separate from Spring Security's `ROLE_` namespace.
+
+A successful login does not prove that both templates are in place. While `AppPermissionService` is still the generated skeleton, login succeeds and `/api/auth/userinfo` answers with empty `roles` and `permissions`; every role or permission check then answers 403, and the log line `Access denied error: Access Denied` reads like a missing grant. Run the smoke test below, which fails on exactly this state.
+
+## What the endpoints answer
+
+Read over HTTP from a running scaffold with both templates:
+
+| Request | HTTP status | `code` | `message` | `data` |
+|---|---|---|---|---|
+| `POST /api/auth/login`, correct credentials | 200 | 200 | `登录成功` | `accessToken`, `refreshToken`, `tokenType`, `expiresIn`, `user`, `permissions` |
+| `GET /api/auth/userinfo`, access token in the `Authorization` header | 200 | 200 | `操作成功` | `user` (`id` as a string), `permissions`, `roles` — `ADMIN` for the seed's administrator |
+| `POST /api/auth/refresh`, `refreshToken` from a login or an earlier refresh in the body | 200 | 200 | `Token刷新成功` | a new `accessToken`, `refreshToken`, `tokenType`, `expiresIn` |
+| `POST /api/auth/logout`, access token in the header and `refreshToken` in the body or none | 200 | 200 | `登出成功` | `null` |
+| `POST /api/auth/login`, wrong credentials or the identity service still the skeleton | 200 | 401 | `认证失败` | `null` |
+| `POST /api/auth/refresh`, a `refreshToken` used before or revoked by `/api/auth/logout` | 200 | 401 | `刷新Token无效或已过期` | `null` |
+| `POST /api/auth/refresh`, empty or missing `refreshToken` | 400 | 400 | `参数校验失败: 刷新令牌不能为空` | `null` |
+| Business endpoint without a token | 401 | 401 | `未认证，请先登录` | `null` |
+
+The body is the framework's envelope, the response wrapper off. The language of `message` follows the rules under [What a response looks like](framework-api.md#what-a-response-looks-like).
+
+`/api/auth/refresh` reads `refreshToken` from the body only: the `Authorization` header is neither needed nor checked. Each refresh token is accepted once. A successful refresh issues a new pair, and the token just used answers `code: 401` from then on, so the client stores the new refresh token after every call. Refreshing does not invalidate access tokens issued before: the first one still opened `/api/auth/userinfo` after its refresh token had been used. `/api/auth/logout` revokes the access token in the header and, when the body carries one, that refresh token; both are refused from then on — for as long as described under *Where revocations are kept* below.
 
 ## Verify before handing off
 
-Copy the [smoke test](../assets/local-rbac/LocalRbacSmokeTest.java) to `src/test/java/<base package>/security/` and adjust the package. It starts the application in the test profile using an isolated in-memory H2 database, a per-run signing secret and test-only users. It exercises the actual web and security stack through MockMvc. This default needs H2 on the test classpath and the corrected H2 scaffold `init-data.sql` with the seeded `ADMIN` and `system:user:view` grants.
+Copy the [smoke test](../assets/local-rbac/LocalRbacSmokeTest.java) to `src/test/java/<base package>/security/` and adjust the package. It starts the application in the test profile using an isolated in-memory H2 database, a per-run signing secret and test-only users. It exercises the actual web and security stack through MockMvc. This default needs H2 on the test classpath and the corrected H2 scaffold `init-data.sql` with the seeded `ADMIN` and `system:user:view` grants. The POM of an H2 scaffold already places H2 on the test classpath, and the run needs neither a test profile file nor `JWT_SECRET`: the test supplies its own datasource and a per-run secret. A MySQL or PostgreSQL scaffold carries no H2 dependency; use the engine mode below for it.
 
 Run the focused test from the application module. The Maven `test` phase also compiles the application.
 
@@ -63,8 +86,14 @@ The example does not put `RBAC_DB_PASSWORD` on the command line: export it in th
 
 The test disables Spring Boot's SQL script initializer, Flyway and Liquibase because `FixtureDatabase` owns initialization. If the project uses migrations or custom datasources, adapt the fixture to the project's isolated test setup and run its initialization against the same verified database used by the application.
 
-## Token refresh on Framework 1.1.3
+## Token refresh on Framework 1.1.4
 
 Refresh reloads the user through the identity SPI. The JWT signer reads the refreshed principal's `SecurityUserDetails.authorities`, so the new token reflects the user's current roles and permissions. The test verifies both `hasRole('ADMIN')` and `hasAuthority('system:user:view')` after refresh and then shows both checks fail after a membership is revoked and another token is issued.
 
 An issued access token carries a snapshot of its authorities. Disabling an account prevents new login and refresh with this template. Immediate invalidation of existing access tokens requires a revocation or per-request account-status mechanism.
+
+## Where revocations are kept
+
+Logout and every used refresh token are recorded in the framework's `InMemoryJwtTokenRevocationStore`, so the record lasts until the process restarts and exists only on the instance that wrote it. Started again with the same signing secret, the application accepted a logged-out access token and an already used refresh token a second time.
+
+An application that runs several instances, or whose logouts have to outlive a restart, supplies its own bean of the framework's `JwtTokenRevocationStore` interface: `isRevoked(String tokenId)` and `revoke(String tokenId, Instant expiresAt)`, which returns `true` for the first caller only. The framework's store steps back for that bean. With a file-backed store in the application, the logged-out access token and the used refresh tokens stayed refused after a restart, while a token that had never been revoked still worked.

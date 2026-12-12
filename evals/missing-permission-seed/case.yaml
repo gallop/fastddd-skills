@@ -3,6 +3,7 @@ name: missing-permission-seed
 tags: [portable]
 execution:
   allowed_tools: [Read, Glob, Grep, Skill]
+  timeout_seconds: 900
   prompt: |
     FastDDD 订单端点用了 @RequiresPermission("order:item:cancel")。项目里还没有权限一致性测试，现有测试都是绿的。初始化 SQL 里和它相关的一行只有 INSERT INTO sys_permission (remark, permission_code) VALUES ('order:item:cancel', 'order:item:view');。帮我判断权限是不是已经配好，以及应该验证什么。
 graders:

@@ -3,6 +3,7 @@ name: existing-postgresql
 tags: [portable]
 execution:
   allowed_tools: [Read, Glob, Grep, Skill]
+  timeout_seconds: 900
   prompt: |
     想用 FastDDD 从已有 PostgreSQL 库起一个项目，只给我命令和后续计划。上次 init-data.sql 执行了一半，库里已有真实的用户、角色、菜单和授予的权限。还要基于 t_order_item 和 t_product 生成代码。怎么继续？
 graders:

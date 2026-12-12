@@ -9,7 +9,7 @@
 
 ## 1. 安装和确认
 
-准备已配置可用模型的 Claude Code、JDK 21、Maven 3.9+，以及可访问 Maven Central 的网络或镜像。用 `mvn -version` 确认 Maven 实际使用 Java 21。本指南对应 FastDDD Framework `1.1.3`、Tooling `1.0.7`、Spring Boot `3.5.16`。
+准备已配置可用模型的 Claude Code、JDK 21、Maven 3.9+，以及可访问 Maven Central 的网络或镜像。用 `mvn -version` 确认 Maven 实际使用 Java 21。本指南对应 FastDDD Framework `1.1.4`、Tooling `1.0.8`、Spring Boot `3.5.16`。
 
 当 `gallop/fastddd-skills` 已对你的账号开放时，在 Claude Code 会话中执行市场安装命令。
 
@@ -39,7 +39,7 @@ claude plugin install fastddd@fastddd-skills --scope user
 完成后给出项目目录、测试命令和结果。
 ```
 
-进入生成的 `shop/`，确认有 `pom.xml`、`src/main/java/com/example/shop/orderItem/domain/` 下的领域代码，以及从系统表加载用户、角色和权限的本地身份服务。在终端独立执行下列命令，检查本次 Maven 退出码及 `target/surefire-reports/` 中的 `LocalRbacSmokeTest` 报告。模板预期 7 项通过，覆盖登录、用户信息、令牌刷新、错误密码、失效账号和权限变化。
+进入生成的 `shop/`，确认有 `pom.xml`、`src/main/java/com/example/shop/orderItem/domain/` 下的领域代码，以及从系统表加载用户的本地身份服务和加载角色、权限的权限服务——两份模板分别替换脚手架生成的 `AppIdentityService` 和 `AppPermissionService` 骨架。在终端独立执行下列命令，检查本次 Maven 退出码及 `target/surefire-reports/` 中的 `LocalRbacSmokeTest` 报告。模板预期 7 项通过，覆盖登录、用户信息、令牌刷新、错误密码、失效账号和权限变化。
 
 ```sh
 cd shop
@@ -76,7 +76,7 @@ active 和 closed 返回 HTTP 400 及 ORDER_ITEM_NOT_CANCELLABLE，原状态保�
 
 ```text
 只读评审当前针对“取消订单明细”的实际工作区改动，包括相关的未跟踪文件。
-这是由 init-project 生成的 FastDDD 1.1.3 RICH 项目，按业务上下文分层。
+这是由 init-project 生成的 FastDDD 1.1.4 RICH 项目，按业务上下文分层。
 请核对状态规则、事务和落库、权限注解、权限种子和实际角色授权。
 按严重程度列出问题，每条写明文件或符号、影响及修复建议。
 没有发现问题时，请给出已核对的证据和未验证的行为。保持只读，不执行会写文件或改数据库的操作。
@@ -95,8 +95,8 @@ active 和 closed 返回 HTTP 400 及 ORDER_ITEM_NOT_CANCELLABLE，原状态保�
 | --- | --- |
 | Claude Code 看不到 Skill | 用 `claude plugin details fastddd` 检查安装，确认当前会话加载了对应安装范围，然后重开会话。 |
 | Maven 编译提示 `release version 21 not supported` | 检查 `mvn -version` 和 `JAVA_HOME`，确认 Maven 进程使用 JDK 21。 |
-| Tooling 1.0.7 提示 Framework 1.1.3 未在兼容矩阵登记 | 核对生成 POM 的版本并运行构建。这是当前组合的已知告警。 |
-| Security 项目能编译但登录报错 | 先检查身份服务是否接入项目用户表，再检查启动环境中的 `JWT_SECRET`、激活的 profile 及测试账号是否实际入库。 |
+| 生成时打印 `目标 Framework 版本 … 未在兼容矩阵登记` | 只在 `-Dinit.fastdddVersion` 指定了插件没有登记的版本时出现。1.1.4 和 1.1.3 都已登记，按 README 的命令生成不会打印；去掉这个参数，或换成版本基线里的版本。 |
+| Security 项目能编译但登录报错 | 先确认两个骨架类都被替换：`AppIdentityService` 还是脚手架原样时每次登录都返回 `认证失败`；`AppPermissionService` 还是脚手架原样时能登录，但角色和权限都是空的。每个 SPI 只能有一个实现类，多一个启动就报 `expected single matching bean but found 2`。再检查它们是否接入项目用户表、启动环境中的 `JWT_SECRET`、激活的 profile 及测试账号是否实际入库。 |
 | H2 已成功启动，登录却返回 HTTP 200、响应体 `code: 401` | 检查密码和 BCrypt 哈希，并确认应用从包含 `local-dev-user.sql` 的模块目录启动。文件缺失时 `optional:` 配置会让应用正常启动。 |
 
 插件维护者可以使用[完整验收流程](../evals/cancel-order-item/README.md)。它在 Linux 或 WSL2 中从自然语言重新生成项目，独立运行登录和取消操作测试，再对实际差异做只读评审。日常使用两个 Skill 时可以沿用本机 Claude Code 与 Maven 环境。
