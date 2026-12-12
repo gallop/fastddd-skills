@@ -128,6 +128,7 @@ The eval suite checks skill selection and outcomes for project creation, Postgre
 
 - [FastDDD Framework](https://github.com/gallop/fastddd-framework) — guides under `docs/`
 - [FastDDD Tooling](https://github.com/gallop/fastddd-tooling) — `init-project`, `generate-code`, `generate-doc`
+- [Changelog](CHANGELOG.md) — what changed in each version
 
 ## Contributing
 

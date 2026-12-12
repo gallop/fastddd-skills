@@ -128,6 +128,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
 
 - [FastDDD Framework](https://github.com/gallop/fastddd-framework) —— 指南在 `docs/` 下
 - [FastDDD Tooling](https://github.com/gallop/fastddd-tooling) —— `init-project`、`generate-code`、`generate-doc`
+- [Changelog](CHANGELOG.zh-CN.md) —— 各版本的改动
 
 ## 参与贡献
 

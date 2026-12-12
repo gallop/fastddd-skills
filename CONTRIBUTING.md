@@ -22,6 +22,7 @@ A defect in the Framework or in the Tooling belongs in its own repository, `fast
 - Name the versions a statement was checked on. Where a run is possible, describe behaviour from a run — a page rendered, a request answered — and not from reading source code.
 - A template or sample must not lead to an insecure result: no credential on a command line, no SQL built from untrusted input, no check that passes when its input is missing.
 - `README.md` and `README.zh-CN.md` carry the same sections. Change them together.
+- A change that users of the plugin notice gets an entry in `CHANGELOG.md` and `CHANGELOG.zh-CN.md`. Change them together.
 
 ## Checks before you open a pull request
 
