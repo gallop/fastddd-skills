@@ -124,6 +124,8 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
 - 打包后的 MySQL、PostgreSQL 项目用 jar 和 dev 配置启动，连上对应的数据库并通过 HTTP 访问，security 开和关各一次
 - 打包后的 H2 项目在启动时用修正后的 `init-data.sql` 建表，再通过 HTTP 访问令牌接口：登录、用户信息、刷新、登出，以及用同一个签名密钥重启之后再访问一遍；框架自带的令牌存储和应用自己提供的存储各一次
 - 两个接口文档页面用无头模式的 Chrome 打开过：RICH 和 ANEMIC，security 开和关，英文脚手架，以及打开 response wrapper 和 Jackson 的情况
+
+Tooling 1.0.8 有一处已知缺口，写在 `fastddd-init` 技能里：它生成的 POM 只钉了 Tomcat 和 Commons Lang 的版本，注释却说 Jackson 和 Log4j2 经框架的 BOM 带入。所以项目解析到的是 Boot 的 Jackson 2.21.4 和 Log4j2 2.24.3，而框架的 BOM 把它们升到了 2.21.5 和 2.25.5。加上技能给出的两个属性之后，一个五个模块全开的 RICH 生成项目解析到 2.21.5 和 2.25.5，编译并在 PostgreSQL 17.5 上启动，接口文档页、健康地址和受保护地址的反应与之前相同。
 - Linux 容器里，用 Claude Code 2.1.341，Maven 用预先准备好的仓库离线运行：`create-project` 评测（14 项检查全过），以及完整验收流程，共跑了两次——第一次 21 项独立检查通过 20 项，第二次用提交后的用例和检查 21 项全过，两次评审阶段都没有改动它的输入；第一次没通过的那一项和当时用的上限见 [Skill 回归评测](#skill-回归评测)
 
 从 `init-data.sql` 到接口文档页面的各项在 Windows 11 上完成，最后一项在 Linux 容器里完成。没有端到端验证过的部分：Oracle 和 SQL Server 数据库，缓存、搜索、监控模块对接外部服务，knife4j 的 Basic 认证和界面设置开关的实际效果（开关清单取自框架源码），以及 Docker 镜像构建。这些部分的内容依据插件参数和框架的源码与文档。

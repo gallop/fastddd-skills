@@ -13,6 +13,7 @@ A third skill joins the plugin: `fastddd-architecture-design` designs a system b
 ### Added
 - **The `fastddd-architecture-design` skill.** From a PRD or an interview it divides a system into bounded contexts and decides the model strategy, the modules, data and ID strategy, the security topology, the optional capabilities and the configuration baseline. It delivers a design document in thirteen sections, the `init-project` command that matches it, and a verification checklist in two groups — what passes right after scaffolding and what passes after implementation. It stops for confirmation three times, and decides on its own when asked not to be interrupted. Where it overlaps the two existing skills it follows them and links to them. Of its own it adds what a design has to know before scaffolding: what a context name and the `artifactId` produce, which modules have a switch and what the others cost, and what the generated POM and configuration contain.
 - **An eval case for the skill.** `architecture-design` grades the command's parameters, the five module switches, the naming rules and the shape of the document from the file a run writes. It executes nothing and needs `--allow-tools Write`. It has one completed run, with 24 of 24 checks passing (Windows 11, Claude Code 2.1.346, 12 turns, 279 s); a run before it stopped on the provider's usage limit.
+- **Versions of Jackson and Log4j2 in a generated project.** `post-generation.md` states what the POM generated with Tooling 1.0.8 pins — Tomcat and Commons Lang only — that its comment about the BOM is wrong, and which two properties raise Jackson to 2.21.5 and Log4j2 to 2.25.5, the versions the Framework's BOM manages. `fastddd-init` names it in one line next to a command and after generating a project, and the design skill's baseline lists the two properties as a POM addition.
 
 ### Changed
 - **README, user guide and CONTRIBUTING.** A section on designing a system and one on how the three skills fit together; the plugin's descriptions name three skills; CONTRIBUTING lists the checks a design skill's statements come with and the line its acceptance runs on.
@@ -20,6 +21,7 @@ A third skill joins the plugin: `fastddd-architecture-design` designs a system b
 
 ### Known issues
 - The eval case does not keep the document it grades, and it has one completed run. The design skill's statements were otherwise checked on two designs whose commands were executed, compiled and started.
+- Tooling 1.0.8 leaves Jackson 2.21.4 and Log4j2 2.24.3 in every project it generates until the two properties are added by hand. The fix belongs to the Tooling repository.
 - Not verified for the design skill: the identity module switched on; the AI starter with a model dependency; PostgreSQL 16; the Redis and Meilisearch back ends; the `rocketmq` transport; whether a comma-separated CORS list binds, and the effect of `fastddd.security.cors.dev-disable-cors`; and every gate that needs business code and a login.
 
 ## [0.2.0] - 2026-12-12
