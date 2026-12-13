@@ -9,7 +9,7 @@
     {
       "name": "fastddd",
       "source": "./",
-      "description": "FastDDD project scaffolding (fastddd-init) and development practice (fastddd-development).",
+      "description": "FastDDD architecture design (fastddd-architecture-design), project scaffolding (fastddd-init) and development practice (fastddd-development).",
       "license": "Apache-2.0"
     }
   ]

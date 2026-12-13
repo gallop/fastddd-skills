@@ -6,6 +6,24 @@ This file records all notable changes to the `fastddd` plugin, following the [Ke
 
 ---
 
+## [0.3.0] - 2026-12-13
+
+A third skill joins the plugin: `fastddd-architecture-design` designs a system before a project exists and hands its `init-project` command to `fastddd-init`. The baseline is unchanged, Framework 1.1.4 / Tooling 1.0.8. What was run, and what was not verified, is in the README's [version baseline](README.md#version-baseline) section.
+
+### Added
+- **The `fastddd-architecture-design` skill.** From a PRD or an interview it divides a system into bounded contexts and decides the model strategy, the modules, data and ID strategy, the security topology, the optional capabilities and the configuration baseline. It delivers a design document in thirteen sections, the `init-project` command that matches it, and a verification checklist in two groups — what passes right after scaffolding and what passes after implementation. It stops for confirmation three times, and decides on its own when asked not to be interrupted. Where it overlaps the two existing skills it follows them and links to them. Of its own it adds what a design has to know before scaffolding: what a context name and the `artifactId` produce, which modules have a switch and what the others cost, and what the generated POM and configuration contain.
+- **An eval case for the skill.** `architecture-design` grades the command's parameters, the five module switches, the naming rules and the shape of the document from the file a run writes. It executes nothing and needs `--allow-tools Write`. It has two completed runs, each with 24 of 24 checks passing (Windows 11, Claude Code 2.1.346: 19 turns and 673 s on the skills and cases of this release, 12 turns and 279 s before the last edits); a run before those stopped on the provider's usage limit.
+- **Versions of Jackson and Log4j2 in a generated project.** `post-generation.md` states what the POM generated with Tooling 1.0.8 pins — Tomcat and Commons Lang only — that its comment names a BOM the file does not import, which two properties raise Jackson to 2.21.5 and Log4j2 to 2.25.5, the versions the Framework's BOM manages, and that importing the BOM instead resolves the same two versions. `fastddd-init` names the point in one line next to a command and after generating a project, and the design skill's baseline has a design list the two properties as a POM addition.
+
+### Changed
+- **README, user guide and CONTRIBUTING.** A section on designing a system and one on how the three skills fit together; the plugin's descriptions name three skills; CONTRIBUTING lists the checks a design skill's statements come with and the line its acceptance runs on.
+- **Version baseline in the README.** A paragraph on what was run for the design skill and what was not.
+
+### Known issues
+- The eval case does not keep the document it grades, and it has two completed runs. The design skill's statements were otherwise checked on two designs whose commands were executed, compiled and started.
+- Tooling 1.0.8 leaves Jackson 2.21.4 and Log4j2 2.24.3 in every project it generates until the two properties are added by hand or the Framework's BOM is imported. The fix belongs to the Tooling repository.
+- Not verified for the design skill: the identity module switched on; the AI starter with a model dependency; PostgreSQL 16; the Redis and Meilisearch back ends; the `rocketmq` transport; whether a comma-separated CORS list binds, and the effect of `fastddd.security.cors.dev-disable-cors`; and every gate that needs business code and a login.
+
 ## [0.2.0] - 2026-12-12
 
 The baseline moves to FastDDD Framework 1.1.4 and Tooling 1.0.8 (Spring Boot 3.5.16), from 1.1.3 and 1.0.7. The plugin states one baseline and keeps no content for the older versions. What was run, and what was not verified, is in the README's [version baseline](README.md#version-baseline) section and in [PR #1](https://github.com/gallop/fastddd-skills/pull/1).
