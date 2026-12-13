@@ -4,14 +4,13 @@
 
 [English](README.md) | **简体中文**
 
-基于 [FastDDD](https://github.com/gallop/fastddd-framework) 框架（JDK 21、Spring Boot 3.5）开发业务系统的 Agent 技能：一个负责创建项目，另一个指导项目里的业务代码。
+基于 [FastDDD](https://github.com/gallop/fastddd-framework) 框架（JDK 21、Spring Boot 3.5）开发业务系统的 Agent 技能：一个在写代码之前设计系统，一个创建项目，一个指导项目里的业务代码。
 
 | 技能 | 用途 |
 |---|---|
+| [`fastddd-architecture-design`](skills/fastddd-architecture-design/SKILL.md) | 根据 PRD 或对话为新系统做技术架构设计：限界上下文、模型策略、模块、数据与主键、安全拓扑、可选能力。交付设计文档、与之一致的 `init-project` 命令和验证清单。 |
 | [`fastddd-init`](skills/fastddd-init/SKILL.md) | 用 `init-project` Maven 插件新建 FastDDD 项目：选定模型类型、限界上下文和可选模块，执行一条命令，再完成生成后的准备。数据库表已经存在时怎么开始，也在这里。 |
 | [`fastddd-development`](skills/fastddd-development/SKILL.md) | 在已有的 FastDDD 项目里写业务代码：DDD 分层、聚合根与 Repository、实现模式、安全与权限设计，以及 16 份 Review 检查清单。 |
-
-架构设计阶段的第三个技能 `fastddd-architecture-design` 计划在后续版本加入。
 
 ## 环境要求
 
@@ -28,22 +27,38 @@
 /plugin install fastddd@fastddd-skills
 ```
 
-插件名是 `fastddd`，安装后两个技能显示为 `fastddd:fastddd-init` 和 `fastddd:fastddd-development`。
+插件名是 `fastddd`，安装后三个技能显示为 `fastddd:fastddd-architecture-design`、`fastddd:fastddd-init` 和 `fastddd:fastddd-development`。
 
 ### Claude Code（手动安装）和其他 Agent
 
-把 `skills/` 下的两个目录复制到 Agent 的技能目录。Claude Code 是 `~/.claude/skills/`（个人）或 `<项目>/.claude/skills/`（仅当前项目）：
+把 `skills/` 下的三个目录复制到 Agent 的技能目录。Claude Code 是 `~/.claude/skills/`（个人）或 `<项目>/.claude/skills/`（仅当前项目）：
 
 ```bash
 git clone https://github.com/gallop/fastddd-skills.git
-cp -r fastddd-skills/skills/fastddd-init fastddd-skills/skills/fastddd-development ~/.claude/skills/
+cp -r fastddd-skills/skills/fastddd-architecture-design fastddd-skills/skills/fastddd-init fastddd-skills/skills/fastddd-development ~/.claude/skills/
 ```
 
 ## 使用
 
 首次使用可按 [FastDDD Skills 使用指南](docs/user-guide.zh-CN.md) 操作，依次完成安装、生成并验证登录、实现一项业务变更和只读评审。
 
-### 1. 创建项目 —— `fastddd-init`
+### 1. 设计系统 —— `fastddd-architecture-design`
+
+附上 PRD，或者直接描述系统、回答几个问题：
+
+> 基于 FastDDD 为退货申请服务做技术架构设计，PRD 见附件。
+
+> Design the technical architecture for a return request service on FastDDD. The PRD is attached.
+
+技能会划分限界上下文，确定模型策略、模块、数据与主键、安全拓扑和可选能力，交付三样东西：十三个章节的**设计文档**、与文档一致的 **`init-project` 命令**、分两组的**验证清单**（脚手架生成后就能过的，和实现之后才能过的）。文档用你的语言写。技能会停下来确认三次：上下文划分之后，模型与数据决策之后，安全与配置之后。
+
+几点值得提前知道：
+
+- **命令就是交接物。** 它原样交给 `fastddd-init` 执行。设计把脚手架生成的 POM 和配置当作底稿，只列出要增补的内容，不另写一套。
+- **名字要彼此错开。** `artifactId` 决定启动类的名字，每个上下文名又会生成一组类。项目叫 `return-request-service`、上下文叫 `return_request`，就有两个同名的 `ReturnRequestService`，项目启动不了；设计会避开这种情况。
+- **不想被打断就直说。** 不说的话，技能会在三处等你确认；说了，技能就自己定，并把每项决定的理由写进文档。
+
+### 2. 创建项目 —— `fastddd-init`
 
 用自己的语言用一句话描述项目即可：
 
@@ -71,7 +86,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
 - **PowerShell**：每个 `-D` 参数都要加引号，否则会被拆开。技能会给出 PowerShell 写法。
 - **接口文档**：生成的项目自带 Swagger UI（`/swagger-ui/index.html`）和 knife4j（`/doc.html`）两个页面，开不开 security 都会列出接口（ANEMIC 项目没有自己的接口，打开的是空分组）。想在某个环境把文档关掉，或者启动时停在 `FastDDD 的接口文档配置有矛盾`（同一个开关的两个名字写成了不同的值），问接口文档即可，技能会给出地址和开关。
 
-### 2. 开发 —— `fastddd-development`
+### 3. 开发 —— `fastddd-development`
 
 打开项目，一次给一个具体任务：
 
@@ -85,10 +100,11 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
 
 不需要 PRD。每个任务有它自己的输入：表字段或 DDL、业务规则（状态流转、谁能做什么）；做 Review 时再给出范围。
 
-### 两个技能如何配合
+### 三个技能如何配合
 
-1. `fastddd-init` 负责生成和编译，随后按需要检查数据源、表结构和已启用能力。全量种子脚本用于确认过的项目新库，已有库走项目迁移流程。
-2. `fastddd-development` 先识别项目布局，再按任务处理。实现时沿用已有模式并验证受影响模块。评审时依据对应清单，报告有证据的问题和影响。
+1. `fastddd-architecture-design` 把需求变成决定并写下来：上下文、模型策略、模块、数据、安全拓扑和配置，每项带理由；再给出承载脚手架层面各项决定的那条命令。
+2. `fastddd-init` 执行这条命令（或者一句话描述的项目），核对生成结果与需求是否一致，随后按需要检查数据源、表结构和已启用能力。全量种子脚本用于确认过的项目新库，已有库走项目迁移流程。
+3. `fastddd-development` 先识别项目布局，再按任务处理。实现时沿用已有模式，以及随任务交接过来的实现约束，并验证受影响模块。评审时依据对应清单，报告有证据的问题和影响。
 
 ## 版本基线
 
@@ -112,17 +128,21 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
 
 从 `init-data.sql` 到接口文档页面的各项在 Windows 11 上完成，最后一项在 Linux 容器里完成。没有端到端验证过的部分：Oracle 和 SQL Server 数据库，缓存、搜索、监控模块对接外部服务，knife4j 的 Basic 认证和界面设置开关的实际效果（开关清单取自框架源码），以及 Docker 镜像构建。这些部分的内容依据插件参数和框架的源码与文档。
 
+对 `fastddd-architecture-design`，让只拿到三个技能的全新 agent 根据需求文档设计了两个系统：一个是英文的，三个上下文，开启安全、缓存、搜索和监控，数据库用 PostgreSQL；一个是中文的，单上下文、不做登录，数据库用 MySQL。两条命令都用 Tooling 1.0.8 执行，生成的项目逐一与设计文档核对，再编译、启动；两份文档为“脚手架生成后”列出的门禁按原样通过，英文那份有一项没有跑：在首次登录之前执行修正后的 `init-data.sql`（Windows 11，PostgreSQL 17.5 和 MySQL 8.0.37）。为核对技能里的陈述还跑了：五个开关全开的 RICH 项目；一个开关都不开的 ANEMIC 项目——它没有 actuator，访问 `/actuator/health` 返回 500；把 AI 和 analyzer 两个 starter 手工加进 POM——在类路径上即生效，应用能启动；把 identity starter 手工加进 POM——它会带入 Spring Security，加在没开安全的脚手架上，所有地址都返回 401，加在开了安全的脚手架上则照常启动。这个技能没有验证过的部分：identity 模块打开后的状态（登录模式、目录来源、schema 迁移），AI starter 带模型依赖的情况，PostgreSQL 16，Redis 和 Meilisearch 两个后端，以及所有需要业务代码和登录才能验证的门禁——权限、响应格式、ID 精度、审计。
+
 ## Skill 回归评测
 
 [本地登录生成用例](evals/create-project-login/README.md)让 Claude Code 根据自然语言创建带本地登录的 RICH 项目，再用仓库的测试独立验收生成产物。
 
 [完整验收流程](evals/cancel-order-item/README.md)继续在验收通过的项目上实现订单明细取消，再用新的只读会话评审实际改动。
 
-那次 4 核容器运行用的模型每个阶段大约要一百轮（按评测统计的轮数计），暴露出三个用例的上限问题，现已放宽：`create-project-login`、`create-project-login-split-coordinates` 和 `cancel-order-item` 给 agent 的上限从 48 轮和 1800 秒改为 96 轮和 3600 秒。旧上限下有三次运行做完了工作却没有最终报告：登录用例 `create-project-login` 一次（时间上限），`create-project-login-split-coordinates` 两次（轮数上限）。放宽后，验收流程的登录阶段用了 107 轮和 1685 秒跑完，取消阶段只在放宽后的上限下跑过（103 轮，1312 秒）；评测统计的轮数与轮数上限比较的并不是同一个数。`create-project-login-split-coordinates` 还没有按新上限运行过。四个便携用例的 `timeout_seconds` 写明实际运行时用的 900 秒。
+[架构设计用例](evals/architecture-design/README.md)给 Claude Code 一份退货申请服务的需求，对它写出的设计文档和 `init-project` 命令评分：插件和版本参数、五个模块开关、上下文名和 `artifactId`、分两组的验证门禁。它不执行任何东西，只需要 `Write` 授权：`claude plugin eval . --case architecture-design --allow-tools Write --no-publish`。它在 Windows 11 上用 Claude Code 2.1.346 完整跑过一次：24 项检查全过，12 轮，279 秒。此前有一次运行在第 22 轮、1389 秒时停在服务商的用量上限上，没有留下结果，所以用例给 agent 的上限是 96 轮和 3600 秒。运行不保留它评过的文档，核对的范围就是评分项清单；通读整份设计的是[版本基线](#版本基线)下的验收试跑。
+
+那次 4 核容器运行用的模型每个阶段大约要一百轮（按评测统计的轮数计），暴露出三个用例的上限问题，现已放宽：`create-project-login`、`create-project-login-split-coordinates` 和 `cancel-order-item` 给 agent 的上限从 48 轮和 1800 秒改为 96 轮和 3600 秒。旧上限下有三次运行做完了工作却没有最终报告：登录用例 `create-project-login` 一次（时间上限），`create-project-login-split-coordinates` 两次（轮数上限）。放宽后，验收流程的登录阶段用了 107 轮和 1685 秒跑完，取消阶段只在放宽后的上限下跑过（103 轮，1312 秒）；评测统计的轮数与轮数上限比较的并不是同一个数。`create-project-login-split-coordinates` 还没有按新上限运行过。此前的四个便携用例的 `timeout_seconds` 写明实际运行时用的 900 秒。
 
 取消检查改为让拥有应用种子中全部权限的用户读回明细，因为登录阶段会按[权限模型](skills/fastddd-development/references/security-and-permissions.md)给详情接口加上该资源的 view 权限；第一次容器运行里让只持有 `order:item:cancel` 的用户读回时，这项检查没有通过。修改后的检查先在 Windows 11 上针对那次运行的取消改动跑过，取消改动应用在用同一套脚手架和模板生成的项目上，14 项全部通过。随后用提交后的用例和检查在容器里重跑完整流程，21 项独立检查全过；重跑那次的登录阶段没有给详情接口加权限，所以没有遇到这个冲突，登录阶段用了 37 轮和 247 秒，取消阶段 60 轮和 587 秒。
 
-评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审和权限种子。两臂比较可运行 `claude plugin eval . --tag portable --no-publish`，差值只反映结果评分。单独验收 Skill 是否触发时，加 `--ablation none` 运行有插件臂，使触发检查计入得分。`maven` 用例还需要 Shell 沙箱（Linux 需安装 bubblewrap 和 socat，或使用 WSL2；原生 Windows 没有）、JDK 21、Maven 3.9+，以及用例自身无法授予的两项权限（Shell 和 Maven 仓库域名，用镜像时换成镜像域名）：`claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`。该用例检查生成的 POM、领域包、数据源和英文注释，通过 Maven 读取两个版本属性，并以退出码和日志验证编译，Maven 本地仓库为空时的下载时间计入用例超时。评审模型默认为 `haiku`，账号不可用时加 `--judge-model`。`review-cqrs` 的 `disallowed_tools` 需要 Claude Code 2.1.299 及以上版本。[Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
+评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审、权限种子和架构设计。两臂比较可运行 `claude plugin eval . --tag portable --no-publish`，差值只反映结果评分。单独验收 Skill 是否触发时，加 `--ablation none` 运行有插件臂，使触发检查计入得分。`maven` 用例还需要 Shell 沙箱（Linux 需安装 bubblewrap 和 socat，或使用 WSL2；原生 Windows 没有）、JDK 21、Maven 3.9+，以及用例自身无法授予的两项权限（Shell 和 Maven 仓库域名，用镜像时换成镜像域名）：`claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`。该用例检查生成的 POM、领域包、数据源和英文注释，通过 Maven 读取两个版本属性，并以退出码和日志验证编译，Maven 本地仓库为空时的下载时间计入用例超时。评审模型默认为 `haiku`，账号不可用时加 `--judge-model`。`review-cqrs` 的 `disallowed_tools` 需要 Claude Code 2.1.299 及以上版本。[Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
 
 ## 文档
 

@@ -2,13 +2,13 @@
 
 Issues and pull requests are welcome, in English or Chinese.
 
-This repository publishes one Claude Code plugin with two agent skills: `fastddd-init` creates a project with the `init-project` Maven plugin, and `fastddd-development` guides the code written in that project. Both are written for the versions in the README's [version baseline](README.md#version-baseline).
+This repository publishes one Claude Code plugin with three agent skills: `fastddd-architecture-design` designs a system before any code exists, `fastddd-init` creates a project with the `init-project` Maven plugin, and `fastddd-development` guides the code written in that project. All three are written for the versions in the README's [version baseline](README.md#version-baseline).
 
 ## Reporting a problem
 
 An issue is easiest to act on when it states:
 
-- the skill (`fastddd-init` or `fastddd-development`) and the repository commit;
+- the skill (`fastddd-architecture-design`, `fastddd-init` or `fastddd-development`) and the repository commit;
 - the Framework and Tooling versions of the project: `fastddd.version` in its POM and the plugin version;
 - the operating system and shell;
 - the request you made, what the agent answered and what you expected;
@@ -19,7 +19,8 @@ A defect in the Framework or in the Tooling belongs in its own repository, `fast
 ## Changing a skill
 
 - Keep the structure: `SKILL.md` is a short router, details live under `references/`, and code lives in `assets/`. Skill text is written in English.
-- Name the versions a statement was checked on. Where a run is possible, describe behaviour from a run — a page rendered, a request answered — and not from reading source code.
+- Name the versions a statement was checked on. Where a run is possible, describe behaviour from a run — a page rendered, a request answered — and not from reading source code. A statement that was only read says so.
+- One fact, one place. When two skills need the same fact, one states it and the other points to it with a relative link; a second wording is a second thing to keep true.
 - A template or sample must not lead to an insecure result: no credential on a command line, no SQL built from untrusted input, no check that passes when its input is missing.
 - `README.md` and `README.zh-CN.md` carry the same sections. Change them together.
 - A change that users of the plugin notice gets an entry in `CHANGELOG.md` and `CHANGELOG.zh-CN.md`. Change them together.
@@ -32,7 +33,8 @@ A defect in the Framework or in the Tooling belongs in its own repository, `fast
    - Permission-consistency test: copy `skills/fastddd-development/references/RequiresPermissionConsistencyTest_template.java` to `src/test/java/<base package>/security/RequiresPermissionConsistencyTest.java`, set its package, `SCAN_BASE_PACKAGE` and `ANNOTATION_CLASS`, and run `mvn -Dtest=RequiresPermissionConsistencyTest test`. The self-tests of the class pass. A fresh scaffold has no permission annotation and no annotated endpoint: without the annotation class the two live checks stop with `ANNOTATION_CLASS '…' is not on the classpath`; with the minimal annotation of `security-and-permissions.md` in place they fail with `Nothing to check` until `ALLOW_EMPTY_SCAN` is `true` in the copy. `false` is the value to return to with the first annotated endpoint.
    - Local login smoke test: with the two templates under `skills/fastddd-development/assets/local-rbac/` installed as `local-rbac-login.md` describes — both replace the generated skeletons — `mvn -Dtest=LocalRbacSmokeTest test` reports `Tests run: 7, Failures: 0, Errors: 0`.
 4. The eval cases load and pass where your machine can run them. See "Skill regression cases" in the README for what each case needs.
-   Run the [full acceptance workflow](evals/cancel-order-item/README.md) to test both skills on one candidate snapshot.
+   Run the [full acceptance workflow](evals/cancel-order-item/README.md) to test the two project skills on one candidate snapshot.
+   The design skill is checked on its own line: a fresh agent session with only the three skills designs a system from a requirements document; its command is then executed in a scratch directory, the generated project is reconciled with the document, compiled and started. Nothing is executed during the design itself.
 5. The changed text was tried: a fresh agent session that has only the changed skill, given the request the change is about. Read the reply against what the change intended.
 
 The pull request states what was run, on which versions, and what was not verified.
@@ -40,8 +42,8 @@ The pull request states what was run, on which versions, and what was not verifi
 ## When a new Framework or Tooling version is released
 
 1. Read both changelogs at the new tags, and the upgrade guide when a release has one.
-2. List the behaviours the skills describe and mark the ones the release touches: generated files and console lines, the response contract, the security SPIs and the public list, the Outbox and audit tables, the plugin's arguments and messages.
-3. Move the baseline: the version statements in both `SKILL.md` files, the README version table, the plugin coordinates in the commands and eval cases, and every other mention — search the repository for the old version string. The repository states one baseline; it carries no instructions for older versions.
+2. List the behaviours the skills describe and mark the ones the release touches: generated files and console lines — the POM's properties and dependencies included —, the response contract, the security SPIs and the public list, the Outbox and audit tables, the plugin's arguments and messages, and what the scaffold names after the `artifactId` and after a context.
+3. Move the baseline: the version statements in the three `SKILL.md` files, the baseline block and `references/baseline.md` of the design skill, the README version table, the plugin coordinates in the commands and eval cases, and every other mention — search the repository for the old version string. The repository states one baseline; it carries no instructions for older versions.
 4. Run the checks above against the new version before changing a statement that describes behaviour, and re-run every item of the README's verification list. Rewrite that list from what was run.
 5. State in the pull request what was run and what was not verified.
 

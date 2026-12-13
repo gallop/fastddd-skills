@@ -1,9 +1,10 @@
 # FastDDD Skills 使用指南
 
-如果你第一次使用 FastDDD，从空目录创建一个能登录的 `shop` 后端，再用两个独立会话实现和评审一项业务变更。如果你已有 FastDDD 项目，可直接进入[已有项目](#已有项目)或[只读评审](#4-只读评审业务变更)。
+如果你第一次使用 FastDDD，从空目录创建一个能登录的 `shop` 后端，再用两个独立会话实现和评审一项业务变更。如果你已有 FastDDD 项目，可直接进入[已有项目](#已有项目)或[只读评审](#4-只读评审业务变更)。新系统动工之前，先做[技术架构设计](#5-新系统先做架构设计)。
 
 | 你要做的事 | 使用的 Skill |
 | --- | --- |
+| 新系统动工之前做技术架构设计：划分上下文，定模型、模块、数据、安全和配置，产出设计文档和 init-project 命令 | `fastddd-architecture-design` |
 | 新建项目、选择模型和数据库、接通首次登录，或从已有表创建新项目 | `fastddd-init` |
 | 在已有项目中新增接口、修改领域规则、排查权限，或评审差异 | `fastddd-development` |
 
@@ -25,7 +26,7 @@ claude plugin marketplace add ./
 claude plugin install fastddd@fastddd-skills --scope user
 ```
 
-选择其中一种来源即可。新开 Claude Code 会话后，可在终端用 `claude plugin details fastddd` 确认插件包含 `fastddd-init` 和 `fastddd-development`。其他 Agent 或手动安装见[安装说明](../README.zh-CN.md#安装)。[Claude Code 本地市场文档](https://code.claude.com/docs/en/plugins/create-marketplace)
+选择其中一种来源即可。新开 Claude Code 会话后，可在终端用 `claude plugin details fastddd` 确认插件包含 `fastddd-architecture-design`、`fastddd-init` 和 `fastddd-development`。其他 Agent 或手动安装见[安装说明](../README.zh-CN.md#安装)。[Claude Code 本地市场文档](https://code.claude.com/docs/en/plugins/create-marketplace)
 
 ## 2. 从空目录生成并验证登录
 
@@ -84,6 +85,19 @@ active 和 closed 返回 HTTP 400 及 ORDER_ITEM_NOT_CANCELLABLE，原状态保�
 
 对照真实改动检查评审结论，例如在权限种子中找到 `ADMIN` 实际获得 `order:item:cancel` 的关联语句。涉及修复的结论可以另开实现会话处理，修复后重跑受影响的测试。
 
+## 5. 新系统先做架构设计
+
+系统还不存在、手上有 PRD 或一份需求说明时，先让 `fastddd-architecture-design` 出设计，再按[第 2 节](#2-从空目录生成并验证登录)的方式创建项目。在一个可以写入的目录启动 Claude Code，附上 PRD 并提出请求：
+
+```text
+请基于 FastDDD 为这个系统做技术架构设计，PRD 见附件。
+不要停下来等我确认：需要决定的地方由你决定，并在设计文档里写明理由。
+```
+
+你会拿到三样东西：`docs/architecture/` 下的设计文档（十三个章节，用你的语言写）、一条完整的 `init-project` 命令、一份分两组的验证清单。先看文档第 10 节的命令和第 11.1 节的清单：在终端执行这条命令，生成的项目应当能编译、能启动，并与文档第 2、5、8、9 节一致——POM 里的版本属性和模块、配置里的 `fastddd:` 块、启动类的名字。登录、权限、响应格式要等业务代码写完才能验证，清单把它们放在第 11.2 节。
+
+两点提醒。命令里的 `artifactId` 是启动类的名字，不能和某个上下文生成的类同名，例如项目叫 `return-request-service` 而上下文叫 `return_request`，文档第 10 节会说明取名。设计只在脚手架生成的 POM 和配置之上列出要增补的内容，不另写一份去替换它们。
+
 ## 已有项目
 
 - **已有 FastDDD 代码**。在项目根目录使用 `fastddd-development`，附上相关模块、变更范围、业务规则和验收条件。以项目现有布局为准，例如 `init-project` 的按业务上下文分层，或 `generate-code` 的 Flat CQRS。评审代码片段时，附上版本、所属层和关键依赖即可开始。
@@ -99,4 +113,4 @@ active 和 closed 返回 HTTP 400 及 ORDER_ITEM_NOT_CANCELLABLE，原状态保�
 | Security 项目能编译但登录报错 | 先确认两个骨架类都被替换：`AppIdentityService` 还是脚手架原样时每次登录都返回 `认证失败`；`AppPermissionService` 还是脚手架原样时能登录，但角色和权限都是空的。每个 SPI 只能有一个实现类，多一个启动就报 `expected single matching bean but found 2`。再检查它们是否接入项目用户表、启动环境中的 `JWT_SECRET`、激活的 profile 及测试账号是否实际入库。 |
 | H2 已成功启动，登录却返回 HTTP 200、响应体 `code: 401` | 检查密码和 BCrypt 哈希，并确认应用从包含 `local-dev-user.sql` 的模块目录启动。文件缺失时 `optional:` 配置会让应用正常启动。 |
 
-插件维护者可以使用[完整验收流程](../evals/cancel-order-item/README.md)。它在 Linux 或 WSL2 中从自然语言重新生成项目，独立运行登录和取消操作测试，再对实际差异做只读评审。日常使用两个 Skill 时可以沿用本机 Claude Code 与 Maven 环境。
+插件维护者可以使用[完整验收流程](../evals/cancel-order-item/README.md)。它在 Linux 或 WSL2 中从自然语言重新生成项目，独立运行登录和取消操作测试，再对实际差异做只读评审。日常使用三个 Skill 时可以沿用本机 Claude Code 与 Maven 环境。
