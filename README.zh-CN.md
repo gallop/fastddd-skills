@@ -40,7 +40,7 @@ cp -r fastddd-skills/skills/fastddd-architecture-design fastddd-skills/skills/fa
 
 ## 使用
 
-首次使用可按 [FastDDD Skills 使用指南](docs/user-guide.zh-CN.md) 操作，依次完成安装、生成并验证登录、实现一项业务变更和只读评审。
+使用步骤见 [FastDDD Skills 使用指南](docs/user-guide.zh-CN.md)：安装之后依次是新系统的架构设计、生成并验证登录、实现一项业务变更和只读评审。
 
 ### 1. 设计系统 —— `fastddd-architecture-design`
 
@@ -124,11 +124,11 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
 - 打包后的 MySQL、PostgreSQL 项目用 jar 和 dev 配置启动，连上对应的数据库并通过 HTTP 访问，security 开和关各一次
 - 打包后的 H2 项目在启动时用修正后的 `init-data.sql` 建表，再通过 HTTP 访问令牌接口：登录、用户信息、刷新、登出，以及用同一个签名密钥重启之后再访问一遍；框架自带的令牌存储和应用自己提供的存储各一次
 - 两个接口文档页面用无头模式的 Chrome 打开过：RICH 和 ANEMIC，security 开和关，英文脚手架，以及打开 response wrapper 和 Jackson 的情况
-
-Tooling 1.0.8 有一处已知缺口，写在 `fastddd-init` 技能里：它生成的 POM 只钉了 Tomcat 和 Commons Lang 的版本，注释却说 Jackson 和 Log4j2 经框架的 BOM 带入。所以项目解析到的是 Boot 的 Jackson 2.21.4 和 Log4j2 2.24.3，而框架的 BOM 把它们升到了 2.21.5 和 2.25.5。加上技能给出的两个属性之后，一个五个模块全开的 RICH 生成项目解析到 2.21.5 和 2.25.5，编译并在 PostgreSQL 17.5 上启动，接口文档页、健康地址和受保护地址的反应与之前相同。
 - Linux 容器里，用 Claude Code 2.1.341，Maven 用预先准备好的仓库离线运行：`create-project` 评测（14 项检查全过），以及完整验收流程，共跑了两次——第一次 21 项独立检查通过 20 项，第二次用提交后的用例和检查 21 项全过，两次评审阶段都没有改动它的输入；第一次没通过的那一项和当时用的上限见 [Skill 回归评测](#skill-回归评测)
 
-从 `init-data.sql` 到接口文档页面的各项在 Windows 11 上完成，最后一项在 Linux 容器里完成。没有端到端验证过的部分：Oracle 和 SQL Server 数据库，缓存、搜索、监控模块对接外部服务，knife4j 的 Basic 认证和界面设置开关的实际效果（开关清单取自框架源码），以及 Docker 镜像构建。这些部分的内容依据插件参数和框架的源码与文档。
+从 `init-data.sql` 到接口文档页面的各项在 Windows 11 上完成，最后一项在 Linux 容器里完成。没有端到端验证过的部分：Oracle 和 SQL Server 数据库，缓存、搜索、监控模块对接外部服务，knife4j 的 Basic 认证和界面设置开关的实际效果（开关清单取自框架源码），`rocketmq` 事件传输，逗号分隔的 CORS 列表能否绑定以及 `fastddd.security.cors.dev-disable-cors` 的实际效果（这三项同样取自框架源码），以及 Docker 镜像构建。这些部分的内容依据插件参数和框架的源码与文档。
+
+Tooling 1.0.8 有一处已知缺口，写在 `fastddd-init` 技能里：它生成的 POM 只钉了 Tomcat 和 Commons Lang 的版本，注释提到了导入框架的 BOM，文件里却没有导入。所以项目解析到的是 Boot 的 Jackson 2.21.4 和 Log4j2 2.24.3，而框架的 BOM 把它们升到了 2.21.5 和 2.25.5。加上技能给出的两个属性之后，一个五个模块全开的 RICH 生成项目解析到 2.21.5 和 2.25.5，编译并在 PostgreSQL 17.5 上启动，`/doc.html`、`/v3/api-docs`、健康地址和受保护地址的反应与之前相同。改为导入框架的 BOM，解析到的也是这两个版本，其余依赖没有变化（`mvn dependency:list`）。
 
 对 `fastddd-architecture-design`，让只拿到三个技能的全新 agent 根据需求文档设计了两个系统：一个是英文的，三个上下文，开启安全、缓存、搜索和监控，数据库用 PostgreSQL；一个是中文的，单上下文、不做登录，数据库用 MySQL。两条命令都用 Tooling 1.0.8 执行，生成的项目逐一与设计文档核对，再编译、启动；两份文档为“脚手架生成后”列出的门禁按原样通过，英文那份有一项没有跑：在首次登录之前执行修正后的 `init-data.sql`（Windows 11，PostgreSQL 17.5 和 MySQL 8.0.37）。为核对技能里的陈述还跑了：五个开关全开的 RICH 项目；一个开关都不开的 ANEMIC 项目——它没有 actuator，访问 `/actuator/health` 返回 500；把 AI 和 analyzer 两个 starter 手工加进 POM——在类路径上即生效，应用能启动；把 identity starter 手工加进 POM——它会带入 Spring Security，加在没开安全的脚手架上，所有地址都返回 401，加在开了安全的脚手架上则照常启动。这个技能没有验证过的部分：identity 模块打开后的状态（登录模式、目录来源、schema 迁移），AI starter 带模型依赖的情况，PostgreSQL 16，Redis 和 Meilisearch 两个后端，以及所有需要业务代码和登录才能验证的门禁——权限、响应格式、ID 精度、审计。
 
@@ -138,13 +138,13 @@ Tooling 1.0.8 有一处已知缺口，写在 `fastddd-init` 技能里：它生�
 
 [完整验收流程](evals/cancel-order-item/README.md)继续在验收通过的项目上实现订单明细取消，再用新的只读会话评审实际改动。
 
-[架构设计用例](evals/architecture-design/README.md)给 Claude Code 一份退货申请服务的需求，对它写出的设计文档和 `init-project` 命令评分：插件和版本参数、五个模块开关、上下文名和 `artifactId`、分两组的验证门禁。它不执行任何东西，只需要 `Write` 授权：`claude plugin eval . --case architecture-design --allow-tools Write --no-publish`。它在 Windows 11 上用 Claude Code 2.1.346 完整跑过一次：24 项检查全过，12 轮，279 秒。此前有一次运行在第 22 轮、1389 秒时停在服务商的用量上限上，没有留下结果，所以用例给 agent 的上限是 96 轮和 3600 秒。运行不保留它评过的文档，核对的范围就是评分项清单；通读整份设计的是[版本基线](#版本基线)下的验收试跑。
+[架构设计用例](evals/architecture-design/README.md)给 Claude Code 一份退货申请服务的需求，对它写出的设计文档和 `init-project` 命令评分：插件和版本参数、五个模块开关、上下文名和 `artifactId`、分两组的验证门禁。它不执行任何东西，只需要 `Write` 授权：`claude plugin eval . --case architecture-design --allow-tools Write --no-publish`。它在 Windows 11 上用 Claude Code 2.1.346 完整跑过两次，两次都是 24 项检查全过：用这个版本的技能和用例是 19 轮、673 秒，最后几处修改之前是 12 轮、279 秒。此前有一次运行在第 22 轮、1389 秒时停在服务商的用量上限上，没有留下结果，所以用例给 agent 的上限是 96 轮和 3600 秒。运行不保留它评过的文档，核对的范围就是评分项清单；通读整份设计的是[版本基线](#版本基线)下的验收试跑。
 
 那次 4 核容器运行用的模型每个阶段大约要一百轮（按评测统计的轮数计），暴露出三个用例的上限问题，现已放宽：`create-project-login`、`create-project-login-split-coordinates` 和 `cancel-order-item` 给 agent 的上限从 48 轮和 1800 秒改为 96 轮和 3600 秒。旧上限下有三次运行做完了工作却没有最终报告：登录用例 `create-project-login` 一次（时间上限），`create-project-login-split-coordinates` 两次（轮数上限）。放宽后，验收流程的登录阶段用了 107 轮和 1685 秒跑完，取消阶段只在放宽后的上限下跑过（103 轮，1312 秒）；评测统计的轮数与轮数上限比较的并不是同一个数。`create-project-login-split-coordinates` 还没有按新上限运行过。此前的四个便携用例的 `timeout_seconds` 写明实际运行时用的 900 秒。
 
 取消检查改为让拥有应用种子中全部权限的用户读回明细，因为登录阶段会按[权限模型](skills/fastddd-development/references/security-and-permissions.md)给详情接口加上该资源的 view 权限；第一次容器运行里让只持有 `order:item:cancel` 的用户读回时，这项检查没有通过。修改后的检查先在 Windows 11 上针对那次运行的取消改动跑过，取消改动应用在用同一套脚手架和模板生成的项目上，14 项全部通过。随后用提交后的用例和检查在容器里重跑完整流程，21 项独立检查全过；重跑那次的登录阶段没有给详情接口加权限，所以没有遇到这个冲突，登录阶段用了 37 轮和 247 秒，取消阶段 60 轮和 587 秒。
 
-评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审、权限种子和架构设计。两臂比较可运行 `claude plugin eval . --tag portable --no-publish`，差值只反映结果评分。单独验收 Skill 是否触发时，加 `--ablation none` 运行有插件臂，使触发检查计入得分。`maven` 用例还需要 Shell 沙箱（Linux 需安装 bubblewrap 和 socat，或使用 WSL2；原生 Windows 没有）、JDK 21、Maven 3.9+，以及用例自身无法授予的两项权限（Shell 和 Maven 仓库域名，用镜像时换成镜像域名）：`claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`。该用例检查生成的 POM、领域包、数据源和英文注释，通过 Maven 读取两个版本属性，并以退出码和日志验证编译，Maven 本地仓库为空时的下载时间计入用例超时。评审模型默认为 `haiku`，账号不可用时加 `--judge-model`。`review-cqrs` 的 `disallowed_tools` 需要 Claude Code 2.1.299 及以上版本。[Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
+评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审、权限种子和架构设计。用 0.3.0 的技能和用例，五个便携用例在 Windows 11 上各用有插件臂跑过一次，全部通过：四个只读用例 4 到 7 轮，架构设计用例 19 轮、673 秒。便携用例的两臂比较可运行 `claude plugin eval . --tag portable --allow-tools Write --no-publish`：其中四个只读，架构设计用例要写一份文档，需要 `Write` 授权；差值只反映结果评分。单独验收 Skill 是否触发时，加 `--ablation none` 运行有插件臂，使触发检查计入得分。`maven` 用例还需要 Shell 沙箱（Linux 需安装 bubblewrap 和 socat，或使用 WSL2；原生 Windows 没有）、JDK 21、Maven 3.9+，以及用例自身无法授予的两项权限（Shell 和 Maven 仓库域名，用镜像时换成镜像域名）：`claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`。该用例检查生成的 POM、领域包、数据源和英文注释，通过 Maven 读取两个版本属性，并以退出码和日志验证编译，Maven 本地仓库为空时的下载时间计入用例超时。评审模型默认为 `haiku`，账号不可用时加 `--judge-model`。`review-cqrs` 的 `disallowed_tools` 需要 Claude Code 2.1.299 及以上版本。[Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
 
 ## 文档
 

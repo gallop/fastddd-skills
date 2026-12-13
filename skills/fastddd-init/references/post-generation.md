@@ -45,7 +45,9 @@ To raise them in a project generated with Tooling 1.0.8, add two properties next
 <log4j2.version>2.25.5</log4j2.version>
 ```
 
-With both, a RICH project generated with all five modules resolved Jackson 2.21.5 and Log4j2 2.25.5, compiled, and started against PostgreSQL 17.5: both documentation pages and `/actuator/health` answered and protected addresses answered 401 (run on Framework 1.1.4 / Tooling 1.0.8). No Netty artifact is on the class path of a generated project, so nothing there needs raising. Offer the two properties when a generated project is prepared for a release or asked about dependency vulnerabilities.
+With both, a RICH project generated with all five modules resolved Jackson 2.21.5 and Log4j2 2.25.5, compiled, and started against PostgreSQL 17.5: `/doc.html`, `/v3/api-docs` and `/actuator/health` answered and protected addresses answered 401 (run on Framework 1.1.4 / Tooling 1.0.8). No Netty artifact is on the class path of a generated project, so nothing there needs raising. Offer the two properties when a generated project is prepared for a release or asked about dependency vulnerabilities.
+
+Importing `fastddd-bom` 1.1.4 in a `dependencyManagement` block resolves the same two versions and changes no other artifact of that project (run: `mvn dependency:list`, 155 artifacts before and after). It is the route the POM's comment assumes and the Framework's `docs/UPGRADE_GUIDE.md` describes. It covers only part of the gap: Boot manages Tomcat and Commons Lang as its own entries, which an import under the Boot parent does not reach, so without their two pins the project stayed at Boot's 10.1.55 and 3.17.0 (run). Once the BOM is imported, the properties no longer decide: with `log4j2.version` set to 2.24.3 beside the import, Log4j2 still resolved 2.25.5 (run).
 
 ## Opt-in response switches
 

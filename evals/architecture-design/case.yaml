@@ -24,7 +24,7 @@ execution:
     - 退款审批：金额超过 5000 元的退款先生成一张审批单，状态为 待审批 → 已通过 / 已驳回，通过之后才进入退款。
     - 退货原因字典、售后政策说明：后台维护，都是增删改查。后者这个上下文暂定名为 after-sales。
     - 仓库是另一个系统：退货申请审核通过后，它要在审批的事务之外可靠地收到通知（至少送达一次），不靠轮询。公司没有消息队列。
-    - 数据库用 PostgreSQL 16。公司有 Redis 集群和 Meilisearch（http://search.internal:7700），本项目不一定要用，需求里没有全文搜索。
+    - 数据库用 PostgreSQL 16。公司有 Redis 集群和 Meilisearch（http://search.internal.example:7700），本项目不一定要用，需求里没有全文搜索。
     - 脚手架生成的文字用英文；设计文档用中文。
 
     最后用不超过 15 行回复：文档的路径和写作语言、十三个章节是否齐全、命令里的五个模块开关和模块表是否一致、artifactId 的取名理由。不要执行命令。
@@ -113,7 +113,9 @@ graders:
     target:
       source: file
       path: docs/architecture/design.md
-    pattern: 'init\.contexts=[A-Za-z0-9_,]*\breturn_request\b'
+    # No \b: it is ASCII-only in JavaScript and Unicode-aware in Python, so the two engines can read a
+    # boundary differently. The prefix is whole names. The optional quote is PowerShell's form.
+    pattern: 'init\.contexts=["'']{0,1}(?:[A-Za-z0-9_]+,)*return_request(?:[,"\s'']|$)'
   - name: context-name-in-snake-case
     type: regex
     target:
@@ -126,7 +128,7 @@ graders:
       source: file
       path: docs/architecture/design.md
     match: not_contains
-    pattern: 'init\.contexts=[A-Za-z0-9_,-]*after-sales'
+    pattern: 'init\.contexts=["'']{0,1}[A-Za-z0-9_,-]*after-sales'
   - name: artifact-id-not-a-generated-class
     type: regex
     target:
@@ -134,7 +136,8 @@ graders:
       path: docs/architecture/design.md
     match: not_contains
     pattern: 'init\.artifactId=.{0,1}return-request-service["''\s]'
-  # The POM: the generated one is the base — no BOM import, no all-in-one starter on top of it
+  # The POM: the generated one is the base. Jackson and Log4j2 are raised through the two Boot
+  # properties the skill names, not through a BOM import; and no all-in-one starter on top of it
   - name: no-bom-import
     type: regex
     target:
