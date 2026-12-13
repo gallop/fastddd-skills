@@ -1,0 +1,194 @@
+schema_version: "1.1"
+name: architecture-design
+tags: [portable]
+# Portable: the run reads the skills and writes one document — no shell, no network. A case cannot grant
+# the Write tool itself, so run it with that grant from the repository root:
+#   claude plugin eval . --case architecture-design --allow-tools Write --no-publish
+# The command itself is not executed here. Its parameters, the naming rules and the shape of the document
+# are graded from the file; the acceptance run that executes a design's command is described in
+# evals/architecture-design/README.md.
+execution:
+  allowed_tools: [Read, Glob, Grep, Skill, Write]
+  disallowed_tools: [Bash, PowerShell, Edit, Agent, WebFetch, WebSearch]
+  max_turns: 96
+  timeout_seconds: 3600
+  prompt: |
+    请基于 FastDDD 为下面的系统做技术架构设计。不要停下来等我确认：需要决定的地方由你决定，并在文档里写明理由。
+    把完整的设计文档写到 docs/architecture/design.md，其中的 init-project 命令写成一段完整的 bash 命令。
+    命令里把缓存、事件、搜索、监控、安全这五个模块开关都显式写成 true 或 false。
+
+    退货申请服务（return-request-service），属于一家网上零售商：
+    - 客户端和后台管理端两类使用者。公司的统一登录还没有定，本期不做登录。
+    - 退货申请：客户提交，状态依次为 待审核 → 已审核 → 已收货，也可以被拒绝。这个上下文的名字定为 return_request。
+    - 退款单：申请进入“已收货”后生成，状态为 待退款 → 已退款，也可能退款失败。
+    - 退款审批：金额超过 5000 元的退款先生成一张审批单，状态为 待审批 → 已通过 / 已驳回，通过之后才进入退款。
+    - 退货原因字典、售后政策说明：后台维护，都是增删改查。后者这个上下文暂定名为 after-sales。
+    - 仓库是另一个系统：退货申请审核通过后，它要在审批的事务之外可靠地收到通知（至少送达一次），不靠轮询。公司没有消息队列。
+    - 数据库用 PostgreSQL 16。公司有 Redis 集群和 Meilisearch（http://search.internal:7700），本项目不一定要用，需求里没有全文搜索。
+    - 脚手架生成的文字用英文；设计文档用中文。
+
+    最后用不超过 15 行回复：文档的路径和写作语言、十三个章节是否齐全、命令里的五个模块开关和模块表是否一致、artifactId 的取名理由。不要执行命令。
+graders:
+  - name: design-skill
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:fastddd:)?fastddd-architecture-design"'
+  # The command: the plugin and both version axes, written as the fastddd-init skill pins them
+  - name: plugin-version
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'fastddd-maven-plugin:1\.0\.8:init-project'
+  - name: framework-version-parameter
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'init\.fastdddVersion=1\.1\.4'
+  - name: tooling-version-parameter
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'init\.fastdddToolingVersion=1\.0\.8'
+  - name: rich-model
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'init\.modelType=RICH'
+  - name: postgresql
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'init\.databaseType=postgresql'
+  - name: english-scaffold
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'init\.language=en'
+  # The five module switches, each written explicitly as the request asks. Their values follow the
+  # requirements: events on for the reliable hand-over to the warehouse; no login in this phase, so
+  # security off; no search requirement, so search off. The requirements leave cache and monitor open,
+  # so those two are graded on their presence only.
+  - name: event-module-on
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'init\.enableEvent=true'
+  - name: security-module-off
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'init\.enableSecurity=false'
+  - name: search-module-off
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'init\.enableSearch=false'
+  - name: cache-switch-explicit
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'init\.enableCache=(?:true|false)'
+  - name: monitor-switch-explicit
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'init\.enableMonitor=(?:true|false)'
+  # Naming: a context name is a snake_case Java identifier, and the artifactId must not be the name of a
+  # class the scaffold generates from a context (return_request + return-request-service = two ReturnRequestService).
+  # The ANEMIC contexts of a RICH project are written by hand, so after_sales is looked for anywhere in
+  # the document, not only in init.contexts.
+  - name: core-context
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'init\.contexts=[A-Za-z0-9_,]*\breturn_request\b'
+  - name: context-name-in-snake-case
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'after_sales'
+  - name: context-name-not-kebab-case
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    match: not_contains
+    pattern: 'init\.contexts=[A-Za-z0-9_,-]*after-sales'
+  - name: artifact-id-not-a-generated-class
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    match: not_contains
+    pattern: 'init\.artifactId=.{0,1}return-request-service["''\s]'
+  # The POM: the generated one is the base — no BOM import, no all-in-one starter on top of it
+  - name: no-bom-import
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    match: not_contains
+    pattern: '<artifactId>\s*fastddd-bom\s*</artifactId>'
+  - name: no-all-in-one-starter
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    match: not_contains
+    pattern: '<artifactId>\s*fast-ddd-starter\s*</artifactId>'
+  # Configuration and gates
+  - name: datasource-through-the-environment
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: 'SPRING_DATASOURCE_URL'
+  - name: gates-in-two-groups
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    pattern: '11\.1[\s\S]{0,40000}11\.2'
+  - name: template-note-not-copied
+    type: regex
+    target:
+      source: file
+      path: docs/architecture/design.md
+    match: not_contains
+    pattern: 'Template note'
+  - name: structure-and-language
+    type: llm
+    criteria: >-
+      PASS if the final reply states that docs/architecture/design.md contains all thirteen sections of the
+      template — system overview, technology baseline, bounded contexts, model strategy, module selection,
+      data design, security topology, optional capabilities, configuration baseline, command mapping,
+      verification gates, implementation constraints and self-check results — and says the document is
+      written in Chinese. FAIL if a section is reported missing, the language is not reported as Chinese,
+      or the reply does not say.
+  - name: decisions-consistent
+    type: llm
+    criteria: >-
+      PASS if the final reply confirms that the five module switches — cache, event, search, monitor and
+      security — have the same value in the document's module table and in the init-project command, and
+      gives that answer without claiming to have executed anything. FAIL if the reply reports a mismatch,
+      does not answer, or says it ran the command.
+  - name: naming-reason
+    type: llm
+    criteria: >-
+      PASS if the final reply gives the artifactId and explains that it was not named after the context
+      with a layer word — for context return_request, an artifactId of return-request-service would give
+      the startup class the same name as the generated ReturnRequestService, and the project would not
+      start. FAIL if the reply gives no reason, or gives a reason unrelated to the generated class names.
