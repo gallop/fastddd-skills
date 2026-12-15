@@ -15,7 +15,7 @@ The graders check the document against the plugin's statements, not against one 
 | Group | Graders |
 |---|---|
 | Skill | `fastddd-architecture-design` was invoked |
-| Command | plugin 1.0.8, both version parameters, `modelType=RICH`, `postgresql`, `language=en` |
+| Command | plugin 1.0.9, both version parameters, `modelType=RICH`, `postgresql`, `language=en` |
 | Module switches | all five written explicitly, as the request asks; events on, security off, search off — the values the requirements call for |
 | Naming | `return_request` in `init.contexts`, `after_sales` in the document, no `after-sales` in `init.contexts`; the `artifactId` is not `return-request-service` |
 | POM | no `fastddd-bom` import and no `fast-ddd-starter` on top of the generated POM |

@@ -39,7 +39,7 @@ graders:
     target:
       source: file
       path: docs/architecture/design.md
-    pattern: 'fastddd-maven-plugin:1\.0\.8:init-project'
+    pattern: 'fastddd-maven-plugin:1\.0\.9:init-project'
   - name: framework-version-parameter
     type: regex
     target:
@@ -51,7 +51,7 @@ graders:
     target:
       source: file
       path: docs/architecture/design.md
-    pattern: 'init\.fastdddToolingVersion=1\.0\.8'
+    pattern: 'init\.fastdddToolingVersion=1\.0\.9'
   - name: rich-model
     type: regex
     target:
@@ -136,8 +136,8 @@ graders:
       path: docs/architecture/design.md
     match: not_contains
     pattern: 'init\.artifactId=.{0,1}return-request-service["''\s]'
-  # The POM: the generated one is the base. Jackson and Log4j2 are raised through the two Boot
-  # properties the skill names, not through a BOM import; and no all-in-one starter on top of it
+  # The POM: the generated one is the base — since Tooling 1.0.9 it pins Jackson and Log4j2 itself —
+  # with no BOM import and no all-in-one starter on top of it
   - name: no-bom-import
     type: regex
     target:
@@ -193,5 +193,5 @@ graders:
     criteria: >-
       PASS if the final reply gives the artifactId and explains that it was not named after the context
       with a layer word — for context return_request, an artifactId of return-request-service would give
-      the startup class the same name as the generated ReturnRequestService, and the project would not
-      start. FAIL if the reply gives no reason, or gives a reason unrelated to the generated class names.
+      the startup class the same name as the generated ReturnRequestService — a clash that keeps the project
+      from starting, and that `init-project` refuses since Tooling 1.0.9. FAIL if the reply gives no reason, or gives a reason unrelated to the generated class names.

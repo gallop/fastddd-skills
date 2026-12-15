@@ -1,6 +1,6 @@
 # fastddd-skills
 
-![License](https://img.shields.io/badge/license-Apache--2.0-blue) ![JDK](https://img.shields.io/badge/JDK-21-orange) ![FastDDD](https://img.shields.io/badge/FastDDD-Framework%201.1.4%20%C2%B7%20Tooling%201.0.8-brightgreen)
+![License](https://img.shields.io/badge/license-Apache--2.0-blue) ![JDK](https://img.shields.io/badge/JDK-21-orange) ![FastDDD](https://img.shields.io/badge/FastDDD-Framework%201.1.4%20%C2%B7%20Tooling%201.0.9-brightgreen)
 
 [English](README.md) | **简体中文**
 
@@ -69,7 +69,7 @@ cp -r fastddd-skills/skills/fastddd-architecture-design fastddd-skills/skills/fa
 只问命令时，技能会给出完整命令和适用的后续步骤。明确要求创建项目时，会在工具链可用的情况下执行生成并编译：
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.9:init-project \
   -Dinit.groupId=com.example \
   -Dinit.artifactId=shop \
   -Dinit.package=com.example.shop \
@@ -111,26 +111,31 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
 | | |
 |---|---|
 | Framework | `io.github.gallop.fastddd:*:1.1.4` |
-| Tooling | `io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8` |
+| Tooling | `io.github.gallop.fastddd:fastddd-maven-plugin:1.0.9` |
 | 平台 | JDK 21 · Spring Boot 3.5.16 · Maven 3.9+ |
 
-技能按以上版本验证过。用 Maven Central 上的插件生成的项目——RICH 和 ANEMIC，H2、MySQL、PostgreSQL 三种方言，security 开和关，带领域事件，以及英文脚手架——都已编译，下面启动过的项目还打了包。表结构由手工执行脚本建好之后，在这些项目上实跑过的有：
+技能按以上版本验证过。用 Maven Central 上的插件生成的项目——RICH 和 ANEMIC，H2、MySQL、PostgreSQL 三种方言，security 开和关，带领域事件，以及英文脚手架——都已编译，下面启动过的项目还打了包。在这些项目上实跑过的有：
 
-- `init-data.sql`：H2、MySQL 8.0、PostgreSQL 17 各一遍（MySQL 用生成原样；PostgreSQL 按数据库指南修正之后；H2 改掉重名索引之后——审计列是在审计那几轮里单独放宽的）
+- `init-data.sql` 用生成原样：在 MySQL 8.0.37 和 PostgreSQL 17.5 的新库上各执行两遍，在 H2 2.3.232 的同一个文件库上执行三遍（RICH 和 ANEMIC 两种项目的脚本），打包后的 H2 项目启动时执行一遍，下面的集成测试也执行了一遍；PostgreSQL 上要先改一列，审计行才存得进去——改哪一列见 `fastddd-init` 技能的数据库指南
 - 本地用户名密码登录：装上两份模板后，登录集成测试在上述三种数据库上各 7 项全过
-- 领域事件与 Outbox、审计日志：三种数据库各一遍
-- 响应格式（H2）和权限一致性测试模板
-- `generate-code`、`generate-doc`：对着 MySQL 8.0 和 PostgreSQL 17
-- 打包后的 MySQL、PostgreSQL 项目用 jar 和 dev 配置启动，连上对应的数据库并通过 HTTP 访问，security 开和关各一次
-- 打包后的 H2 项目在启动时用修正后的 `init-data.sql` 建表，再通过 HTTP 访问令牌接口：登录、用户信息、刷新、登出，以及用同一个签名密钥重启之后再访问一遍；框架自带的令牌存储和应用自己提供的存储各一次
+- 审计日志：MySQL 8.0.37 和 H2 上（行已入库，日志里没有回退提示），PostgreSQL 上是改完那一列之后
+- 领域事件与 Outbox，三种数据库各一遍
+- 响应格式（H2）
+- 权限一致性测试模板：补上 package 声明后放进 MySQL、PostgreSQL、H2 三种脚手架，17 个测试全过，其中 PostgreSQL 和 H2 用的是 Tooling 1.0.9 写出的种子形式；有一个注解用到的权限码没播种时，测试失败并点名这个码
+- `generate-code`、`generate-doc`：对着 MySQL 8.0.37 和 PostgreSQL 17.5，含一张同时存在于两个库、两个 schema 里的表
+- 打包后的 MySQL、PostgreSQL 项目用 jar 和 dev 配置启动，连上对应的数据库并通过 HTTP 访问，security 开和关各一次：开的时候是登录、业务接口（列表和新增）和不带令牌的请求，关的时候是不带令牌访问业务接口
+- 打包后的 H2 项目（security 开），表由生成的脚本在启动时建出：通过 HTTP 登录并访问业务接口
+- 打包后的 H2 项目通过 HTTP 访问令牌接口：用户信息、刷新、登出，以及用同一个签名密钥重启之后再访问一遍；框架自带的令牌存储和应用自己提供的存储各一次
 - 两个接口文档页面用无头模式的 Chrome 打开过：RICH 和 ANEMIC，security 开和关，英文脚手架，以及打开 response wrapper 和 Jackson 的情况
-- Linux 容器里，用 Claude Code 2.1.341，Maven 用预先准备好的仓库离线运行：`create-project` 评测（14 项检查全过），以及完整验收流程，共跑了两次——第一次 21 项独立检查通过 20 项，第二次用提交后的用例和检查 21 项全过，两次评审阶段都没有改动它的输入；第一次没通过的那一项和当时用的上限见 [Skill 回归评测](#skill-回归评测)
+- † Linux 容器里，用 Claude Code 2.1.341，Maven 用预先准备好的仓库离线运行：`create-project` 评测（14 项检查全过），以及完整验收流程，共跑了两次——第一次 21 项独立检查通过 20 项，第二次用提交后的用例和检查 21 项全过，两次评审阶段都没有改动它的输入；第一次没通过的那一项和当时用的上限见 [Skill 回归评测](#skill-回归评测)
+
+† 标出清单里最后一次是在 Tooling 1.0.8（插件 0.3.0 的基线）上跑的条目，没有在 1.0.9 上重跑；清单里其余条目都在 1.0.9 上重跑过。
 
 从 `init-data.sql` 到接口文档页面的各项在 Windows 11 上完成，最后一项在 Linux 容器里完成。没有端到端验证过的部分：Oracle 和 SQL Server 数据库，缓存、搜索、监控模块对接外部服务，knife4j 的 Basic 认证和界面设置开关的实际效果（开关清单取自框架源码），`rocketmq` 事件传输，逗号分隔的 CORS 列表能否绑定以及 `fastddd.security.cors.dev-disable-cors` 的实际效果（这三项同样取自框架源码），以及 Docker 镜像构建。这些部分的内容依据插件参数和框架的源码与文档。
 
-Tooling 1.0.8 有一处已知缺口，写在 `fastddd-init` 技能里：它生成的 POM 只钉了 Tomcat 和 Commons Lang 的版本，注释提到了导入框架的 BOM，文件里却没有导入。所以项目解析到的是 Boot 的 Jackson 2.21.4 和 Log4j2 2.24.3，而框架的 BOM 把它们升到了 2.21.5 和 2.25.5。加上技能给出的两个属性之后，一个五个模块全开的 RICH 生成项目解析到 2.21.5 和 2.25.5，编译并在 PostgreSQL 17.5 上启动，`/doc.html`、`/v3/api-docs`、健康地址和受保护地址的反应与之前相同。改为导入框架的 BOM，解析到的也是这两个版本，其余依赖没有变化（`mvn dependency:list`）。
+Tooling 1.0.9 生成的 POM 用 `jackson-bom.version` 和 `log4j2.version` 钉住了 Jackson 2.21.5 和 Log4j2 2.25.5；`mvn dependency:list` 在五个模块全开的 RICH 项目和不开模块的 ANEMIC 项目上解析到的都是这两个版本。Tooling 1.0.8 及更早生成的项目解析到的仍是 Boot 的 2.21.4 和 2.24.3，重新生成或加上这两个属性之后才变。
 
-对 `fastddd-architecture-design`，让只拿到三个技能的全新 agent 根据需求文档设计了两个系统：一个是英文的，三个上下文，开启安全、缓存、搜索和监控，数据库用 PostgreSQL；一个是中文的，单上下文、不做登录，数据库用 MySQL。两条命令都用 Tooling 1.0.8 执行，生成的项目逐一与设计文档核对，再编译、启动；两份文档为“脚手架生成后”列出的门禁按原样通过，英文那份有一项没有跑：在首次登录之前执行修正后的 `init-data.sql`（Windows 11，PostgreSQL 17.5 和 MySQL 8.0.37）。为核对技能里的陈述还跑了：五个开关全开的 RICH 项目；一个开关都不开的 ANEMIC 项目——它没有 actuator，访问 `/actuator/health` 返回 500；把 AI 和 analyzer 两个 starter 手工加进 POM——在类路径上即生效，应用能启动；把 identity starter 手工加进 POM——它会带入 Spring Security，加在没开安全的脚手架上，所有地址都返回 401，加在开了安全的脚手架上则照常启动。这个技能没有验证过的部分：identity 模块打开后的状态（登录模式、目录来源、schema 迁移），AI starter 带模型依赖的情况，PostgreSQL 16，Redis 和 Meilisearch 两个后端，以及所有需要业务代码和登录才能验证的门禁——权限、响应格式、ID 精度、审计。
+对 `fastddd-architecture-design`，让只拿到三个技能的全新 agent 根据需求文档设计了两个系统：一个是英文的，三个上下文，开启安全、缓存、搜索和监控，数据库用 PostgreSQL；一个是中文的，单上下文、不做登录，数据库用 MySQL。两条命令都用 Tooling 1.0.8（插件 0.3.0 的基线）执行，没有在 1.0.9 上重跑；生成的项目逐一与设计文档核对，再编译、启动；两份文档为“脚手架生成后”列出的门禁按原样通过，英文那份有一项没有跑：在首次登录之前执行修正后的 `init-data.sql`（Windows 11，PostgreSQL 17.5 和 MySQL 8.0.37）。为核对技能里的陈述，在 Tooling 1.0.8 上还跑了：五个开关全开的 RICH 项目；一个开关都不开的 ANEMIC 项目——它没有 actuator，访问 `/actuator/health` 返回 500；把 AI 和 analyzer 两个 starter 手工加进 POM——在类路径上即生效，应用能启动；把 identity starter 手工加进 POM——它会带入 Spring Security，加在没开安全的脚手架上，所有地址都返回 401，加在开了安全的脚手架上则照常启动。这个技能没有验证过的部分：identity 模块打开后的状态（登录模式、目录来源、schema 迁移），AI starter 带模型依赖的情况，PostgreSQL 16，Redis 和 Meilisearch 两个后端，以及所有需要业务代码和登录才能验证的门禁——权限、响应格式、ID 精度、审计。
 
 ## Skill 回归评测
 
@@ -144,7 +149,7 @@ Tooling 1.0.8 有一处已知缺口，写在 `fastddd-init` 技能里：它生�
 
 取消检查改为让拥有应用种子中全部权限的用户读回明细，因为登录阶段会按[权限模型](skills/fastddd-development/references/security-and-permissions.md)给详情接口加上该资源的 view 权限；第一次容器运行里让只持有 `order:item:cancel` 的用户读回时，这项检查没有通过。修改后的检查先在 Windows 11 上针对那次运行的取消改动跑过，取消改动应用在用同一套脚手架和模板生成的项目上，14 项全部通过。随后用提交后的用例和检查在容器里重跑完整流程，21 项独立检查全过；重跑那次的登录阶段没有给详情接口加权限，所以没有遇到这个冲突，登录阶段用了 37 轮和 247 秒，取消阶段 60 轮和 587 秒。
 
-评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审、权限种子和架构设计。用 0.3.0 的技能和用例，五个便携用例在 Windows 11 上各用有插件臂跑过一次，全部通过：四个只读用例 4 到 7 轮，架构设计用例 19 轮、673 秒。便携用例的两臂比较可运行 `claude plugin eval . --tag portable --allow-tools Write --no-publish`：其中四个只读，架构设计用例要写一份文档，需要 `Write` 授权；差值只反映结果评分。单独验收 Skill 是否触发时，加 `--ablation none` 运行有插件臂，使触发检查计入得分。`maven` 用例还需要 Shell 沙箱（Linux 需安装 bubblewrap 和 socat，或使用 WSL2；原生 Windows 没有）、JDK 21、Maven 3.9+，以及用例自身无法授予的两项权限（Shell 和 Maven 仓库域名，用镜像时换成镜像域名）：`claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`。该用例检查生成的 POM、领域包、数据源和英文注释，通过 Maven 读取两个版本属性，并以退出码和日志验证编译，Maven 本地仓库为空时的下载时间计入用例超时。评审模型默认为 `haiku`，账号不可用时加 `--judge-model`。`review-cqrs` 的 `disallowed_tools` 需要 Claude Code 2.1.299 及以上版本。[Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
+评测覆盖实际创建项目、已有 PostgreSQL 库恢复、CQRS 只读评审、权限种子和架构设计。用 0.3.1 的技能和用例，五个便携用例在 Windows 11 上各用有插件臂（`--ablation none`）跑过一次：架构设计用例 24 项检查全过（33 轮，2878 秒），三个只读用例 8 到 20 轮通过；`existing-postgresql` 在那次运行里 900 秒超时、只走了 6 轮，紧接着单独重跑通过（18 轮，599 秒），所以它的上限改成了 1800 秒。用 0.3.0 的技能和用例，五个也各跑过一次并全部通过：四个只读用例 4 到 7 轮，架构设计用例 19 轮、673 秒。便携用例的两臂比较可运行 `claude plugin eval . --tag portable --allow-tools Write --no-publish`：其中四个只读，架构设计用例要写一份文档，需要 `Write` 授权；差值只反映结果评分。单独验收 Skill 是否触发时，加 `--ablation none` 运行有插件臂，使触发检查计入得分。`maven` 用例还需要 Shell 沙箱（Linux 需安装 bubblewrap 和 socat，或使用 WSL2；原生 Windows 没有）、JDK 21、Maven 3.9+，以及用例自身无法授予的两项权限（Shell 和 Maven 仓库域名，用镜像时换成镜像域名）：`claude plugin eval . --case create-project --allow-tools Bash "WebFetch(domain:repo.maven.apache.org)" --no-publish`。该用例检查生成的 POM、领域包、数据源和英文注释，通过 Maven 读取两个版本属性，并以退出码和日志验证编译，Maven 本地仓库为空时的下载时间计入用例超时。评审模型默认为 `haiku`，账号不可用时加 `--judge-model`。`review-cqrs` 的 `disallowed_tools` 需要 Claude Code 2.1.299 及以上版本。[Claude Code 插件评测](https://code.claude.com/docs/en/plugin-evals)
 
 ## 文档
 

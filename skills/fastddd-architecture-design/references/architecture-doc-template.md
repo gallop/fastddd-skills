@@ -94,7 +94,7 @@
 (There is no project-name parameter. The `artifactId` is the project directory, the startup class — `returns-service` → `ReturnsService` —, `spring.application.name` and the database name; it must not produce the name of a class the scaffold generates from a context. The command names the plugin version and passes the two FastDDD version parameters, as the `fastddd-init` skill does. All five module switches are written in it, each as `true` or `false`, so that it can be reconciled with section 5 entry by entry.)
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project "-Dinit.fastdddVersion=1.1.4" "-Dinit.fastdddToolingVersion=1.0.8" "-Dinit.groupId=…" "-Dinit.artifactId=…" …
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.9:init-project "-Dinit.fastdddVersion=1.1.4" "-Dinit.fastdddToolingVersion=1.0.9" "-Dinit.groupId=…" "-Dinit.artifactId=…" …
 ```
 
 ## 11. Verification gates

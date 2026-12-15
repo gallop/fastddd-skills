@@ -1,6 +1,6 @@
 # Implement local password login
 
-Use this workflow when the user asks to implement username/password login with the FastDDD scaffold's own RBAC tables. The tested baseline is Framework 1.1.4, Tooling 1.0.8, JDK 21 and a generated RICH project; the smoke test was run on H2, MySQL 8.0 and PostgreSQL 17.
+Use this workflow when the user asks to implement username/password login with the FastDDD scaffold's own RBAC tables. The tested baseline is Framework 1.1.4, Tooling 1.0.9, JDK 21 and a generated RICH project; the smoke test was run on H2, MySQL 8.0 and PostgreSQL 17.
 
 For a module-only request, verify the Security starter, JWT configuration and the two generated security SPIs, then report the [remaining login prerequisites](../../fastddd-init/references/post-generation.md#security-initenablesecuritytrue). For working login, complete the implementation and test below.
 
@@ -10,19 +10,17 @@ For a module-only request, verify the Security starter, JWT configuration and th
 2. In a scaffold with the generated skeletons, replace both files in `src/main/java/<base package>/security/` with the two templates: `AppIdentityService.java` and `AppPermissionService.java`. Change their Java package to match the application. Each class implements one SPI; the identity service asks the permission service for the grants, so both read the same rows. Leave no third class behind: the generated skeleton left in place, or one class written for both SPIs, gives two beans of `SecurityPermissionService` and the application does not start. Use the starter's password encoder, login endpoints and filter chain.
 3. Apply the [database setup](../../fastddd-init/references/database-setup.md) for the intended database state and configure `JWT_SECRET` from the environment. The scaffold's `application.yml` reads that variable, and the framework refuses to start without at least 64 bytes of random data in it (see the [security reference](security-and-permissions.md)). The seed creates roles and permissions. A real account must be provisioned through the project's approved process. On a fresh development database, use the generated seed's commented user and role insert examples with a generated BCrypt hash and the minimum role needed. Keep credentials and account inserts out of committed seeds. Existing environments use their own migrations and provisioning.
 
-   **The H2 scaffold's `init-data.sql` needs two corrections**, both made in `src/main/resources/init-data.sql`: rename the second `idx_role_id` — the one inside `sys_role_permission` — to `idx_role_permission_role_id`, and widen `sys_audit_log.method` to `VARCHAR(200)`. Without the first, the smoke test ends with 7 errors (`Index "IDX_ROLE_ID" already exists`). Without the second, login works and the smoke test passes, but every login adds one WARN line to the log, `审计日志入库失败，fallback到日志输出`: login itself is audited, and `AuthController.login` does not fit `VARCHAR(10)`. The corrections for the other engines are in the database setup linked above.
+   The script of Tooling 1.0.9 needs no correction before the smoke test or a login: it runs as generated on H2, MySQL and PostgreSQL (run: the test below passed 7 of 7 on all three). On PostgreSQL one column is still to change for audit logging — `sys_audit_log.success` to `BOOLEAN DEFAULT TRUE`, as the database setup linked above says; login and the test pass without it, but every audit row is refused.
 
-   For the H2 scaffold the development database is empty at every start. Keep the account and grant statements in a file outside `src/main/resources`, for example `local-dev-user.sql` next to the `pom.xml` of the runnable application module, and list that file in `.gitignore`. With these keys merged into the `spring` block of that module's `application-dev.yml`, the dev profile applies the corrected `init-data.sql` and then that file on each startup:
+   For the H2 scaffold the development database is empty at every start. Keep the account and grant statements in a file outside `src/main/resources`, for example `local-dev-user.sql` next to the `pom.xml` of the runnable application module, and list that file in `.gitignore`. With this key merged into the `spring` block of that module's `application-dev.yml`, the dev profile applies the generated scripts and then that file on each startup:
 
    ```yaml
-   datasource:
-     url: jdbc:h2:mem:testdb;MODE=MySQL
    sql:
      init:
-       mode: always
-       schema-locations: classpath:init-data.sql
        data-locations: optional:file:./local-dev-user.sql
    ```
+
+   The generated `application.yml` already lists `schema.sql` and `init-data.sql` under `spring.sql.init.schema-locations`; leave that key alone — writing it here replaces the generated list, and without `schema.sql` the business tables are missing and the business endpoints answer 500. Leave `spring.sql.init.mode` at Spring Boot's default `embedded` too: it runs the scripts for the in-memory database and for nothing else. Run: a packaged H2 scaffold with this key and the account file started, logged in, listed and created records, and wrote no audit fallback line.
 
    `optional:` lets the application start when the file is absent, and the path is resolved against the working directory of the application. Start the application from the module directory (`mvn spring-boot:run` or `java -jar target/<artifact>-<version>.jar` there) so that the path matches. A mismatch is not reported: the application starts without the account and login answers `code: 401`.
 
@@ -53,7 +51,7 @@ The body is the framework's envelope, the response wrapper off. The language of 
 
 ## Verify before handing off
 
-Copy the [smoke test](../assets/local-rbac/LocalRbacSmokeTest.java) to `src/test/java/<base package>/security/` and adjust the package. It starts the application in the test profile using an isolated in-memory H2 database, a per-run signing secret and test-only users. It exercises the actual web and security stack through MockMvc. This default needs H2 on the test classpath and the corrected H2 scaffold `init-data.sql` with the seeded `ADMIN` and `system:user:view` grants. The POM of an H2 scaffold already places H2 on the test classpath, and the run needs neither a test profile file nor `JWT_SECRET`: the test supplies its own datasource and a per-run secret. A MySQL or PostgreSQL scaffold carries no H2 dependency; use the engine mode below for it.
+Copy the [smoke test](../assets/local-rbac/LocalRbacSmokeTest.java) to `src/test/java/<base package>/security/` and adjust the package. It starts the application in the test profile using an isolated in-memory H2 database, a per-run signing secret and test-only users. It exercises the actual web and security stack through MockMvc. This default needs H2 on the test classpath and the H2 scaffold's `init-data.sql` as generated, with the seeded `ADMIN` and `system:user:view` grants. The POM of an H2 scaffold already places H2 on the test classpath, and the run needs neither a test profile file nor `JWT_SECRET`: the test supplies its own datasource and a per-run secret. A MySQL or PostgreSQL scaffold carries no H2 dependency; use the engine mode below for it.
 
 Run the focused test from the application module. The Maven `test` phase also compiles the application.
 
@@ -75,7 +73,7 @@ The fixture creates the application's test datasource directly from these variab
 | `RBAC_JDBC_DRIVER` | for example `com.mysql.cj.jdbc.Driver` or `org.postgresql.Driver` |
 | `RBAC_DB_USER`, `RBAC_DB_PASSWORD` | an account for that database; keep the password in the environment |
 
-The scaffold must have been generated for that database type, with the dialect corrections of the database setup applied. Give the test an empty database for every run and drop it afterwards: a second run on the same database is refused as not empty, before anything is written. The command does not change, for example in a POSIX shell:
+The scaffold must have been generated for that database type; its `init-data.sql` is applied as generated. Give the test an empty database for every run and drop it afterwards: a second run on the same database is refused as not empty, before anything is written. The command does not change, for example in a POSIX shell:
 
 ```sh
 RBAC_JDBC_URL='jdbc:mysql://127.0.0.1:3306/rbac_test' RBAC_JDBC_DRIVER=com.mysql.cj.jdbc.Driver \

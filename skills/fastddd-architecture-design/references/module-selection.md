@@ -1,6 +1,6 @@
 # Module selection (for Phase 4)
 
-> Checked on Framework 1.1.4 + Tooling 1.0.8. The switch column is what `init-project` 1.0.8 offers; the descriptions come from the public module list of the Framework (`README.md`, `docs/FASTDDD_REFERENCE.md`) at tag v1.1.4 and from the `fastddd-init` skill. The five switched modules were run — generated with the switch on, the dependencies resolve and the application starts. The identity, AI and analyzer modules have no switch; they were read, and run once as a dependency added by hand.
+> Checked on Framework 1.1.4 + Tooling 1.0.9. The switch column is what `init-project` 1.0.9 offers; the descriptions come from the public module list of the Framework (`README.md`, `docs/FASTDDD_REFERENCE.md`) at tag v1.1.4 and from the `fastddd-init` skill. The five switched modules were run — generated with the switch on, the dependencies resolve and the application starts. The identity, AI and analyzer modules have no switch; they were read, and were run once as a dependency added by hand on a project generated with Tooling 1.0.8.
 
 ## Module catalog and decision matrix
 

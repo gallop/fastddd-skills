@@ -25,7 +25,7 @@ CASE_GROUP_IDS = {
 EXPECTED_POM = {
     "m:artifactId": "shop",
     "m:properties/m:fastddd.version": "1.1.4",
-    "m:properties/m:fastddd-tooling.version": "1.0.8",
+    "m:properties/m:fastddd-tooling.version": "1.0.9",
 }
 EXPECTED_TESTS = {
     "passwordLoginLoadsTheProfileAndGrants",

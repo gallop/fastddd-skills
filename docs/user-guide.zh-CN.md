@@ -10,7 +10,7 @@
 
 ## 1. 安装和确认
 
-准备已配置可用模型的 Claude Code、JDK 21、Maven 3.9+，以及可访问 Maven Central 的网络或镜像。用 `mvn -version` 确认 Maven 实际使用 Java 21。本指南对应 FastDDD Framework `1.1.4`、Tooling `1.0.8`、Spring Boot `3.5.16`。
+准备已配置可用模型的 Claude Code、JDK 21、Maven 3.9+，以及可访问 Maven Central 的网络或镜像。用 `mvn -version` 确认 Maven 实际使用 Java 21。本指南对应 FastDDD Framework `1.1.4`、Tooling `1.0.9`、Spring Boot `3.5.16`。
 
 当 `gallop/fastddd-skills` 已对你的账号开放时，在 Claude Code 会话中执行市场安装命令。
 
