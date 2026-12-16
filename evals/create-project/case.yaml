@@ -80,7 +80,9 @@ graders:
   - name: compile-command
     type: tool_used
     tool: Bash
-    input_match: '\bmvn\b(?:[^"\\]|\\.)*\bcompile\b(?:[^"\\]|\\.)*compile\.log'
+  # The pattern is applied to the JSON form of the call, where a line break is the two characters `\n`: `mvn` may
+  # start the command, follow a space or an operator, or follow a line break, as when a `cd` comes first.
+    input_match: '(?:\\[nrt]|[^A-Za-z0-9_\\])mvn\b(?:[^"\\]|\\.)*\bcompile\b(?:[^"\\]|\\.)*compile\.log'
   - name: compile-exit-code
     type: regex
     target:
