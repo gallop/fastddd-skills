@@ -25,7 +25,8 @@
  *   4. Fill in ALLOWED_AND (a whitelist of deliberate AND usages; empty for most projects)
  *   5. Adjust PERMISSION_CODE_FORMAT when the project's code naming convention differs.
  *      The reader handles literal permission_code values in explicit-column INSERT ... VALUES
- *      statements. Adapt it or use a database-backed check for procedural or computed seeds.
+ *      statements and, for PostgreSQL and H2, in INSERT ... SELECT * FROM (VALUES ...) statements.
+ *      Adapt it or use a database-backed check for procedural or computed seeds.
  *
  * Four checks:
  *   Check 1 (hard failure): usedCodes ⊆ seededCodes — referenced but unseeded → the permission
@@ -104,8 +105,9 @@ class RequiresPermissionConsistencyTest {
     /**
      * Locations of seed SQL files (classpath resource patterns). The scaffold seeds sys_permission in
      * init-data.sql; add the project's migration or extra seed files here when they insert permission rows.
-     * Only literal permission_code values in explicit-column INSERT ... VALUES statements into
-     * sys_permission are read. SQL comments and strings in other columns do not count as seeds.
+     * Only literal permission_code values are read: from explicit-column INSERT ... VALUES statements into
+     * sys_permission and, for PostgreSQL and H2, from INSERT ... SELECT * FROM (VALUES ...) statements.
+     * SQL comments and strings in other columns do not count as seeds.
      */
     private static final List<SeedSource> SEED_SOURCES = List.of(
             new SeedSource("classpath*:init-data.sql", SqlDialect.MYSQL)
@@ -401,6 +403,47 @@ class RequiresPermissionConsistencyTest {
                 SqlDialect.H2))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("string literal");
+    }
+
+    @Test
+    @DisplayName("The INSERT ... SELECT * FROM (VALUES ...) seeds of Tooling 1.0.9 are read on PostgreSQL and H2")
+    void selectFromValuesSelfTest() {
+        String guard = "WHERE NOT EXISTS (SELECT 1 FROM sys_permission WHERE permission_code = 'system:user:view')";
+        String seed = """
+                INSERT INTO sys_permission (permission_code, permission_name, sort_order)
+                SELECT * FROM (VALUES
+                ('system:user:view', 'View users', 1),
+                ('system:role:view', 'View roles', 2)
+                ) AS seed
+                """ + guard + ";";
+        for (SqlDialect dialect : List.of(SqlDialect.POSTGRESQL, SqlDialect.H2)) {
+            assertThat(seedCodesIn(seed, dialect)).containsExactlyInAnyOrder("system:role:view", "system:user:view");
+            // a literal that appears only inside the guard is not a seed
+            assertThat(seedCodesIn(seed.replace(guard, guard.replace("'system:user:view'", "'system:probe:guard'")), dialect))
+                    .containsExactlyInAnyOrder("system:role:view", "system:user:view");
+            assertThat(seedCodesIn(seed.replace(") AS seed", ")"), dialect))
+                    .containsExactlyInAnyOrder("system:role:view", "system:user:view");
+        }
+        assertThat(seedCodesIn(seed.replace(" " + guard, ""), SqlDialect.H2))
+                .containsExactlyInAnyOrder("system:role:view", "system:user:view");
+        // OVERRIDING SYSTEM VALUE may stand between the column list and SELECT (PostgreSQL)
+        assertThat(seedCodesIn(seed.replace("SELECT * FROM (VALUES", "OVERRIDING SYSTEM VALUE SELECT * FROM (VALUES"), SqlDialect.POSTGRESQL))
+                .containsExactlyInAnyOrder("system:role:view", "system:user:view");
+        assertThatThrownBy(() -> seedCodesIn(seed, SqlDialect.MYSQL))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("literal VALUES");
+        for (String unsupported : List.of(
+                "INSERT INTO sys_permission (permission_code) SELECT code FROM staging;",
+                seed.replace("SELECT * FROM (VALUES", "SELECT * FROM staging"),
+                seed.replace(") AS seed", ""),
+                seed.replace("WHERE NOT EXISTS", "UNION SELECT * FROM staging WHERE NOT EXISTS"),
+                seed.replace(guard + ";", guard.substring(0, guard.length() - 1) + ";"),
+                seed.replace("'View roles', 2)", "'View roles')"))) {
+            for (SqlDialect dialect : List.of(SqlDialect.POSTGRESQL, SqlDialect.H2)) {
+                assertThatThrownBy(() -> seedCodesIn(unsupported, dialect))
+                        .isInstanceOf(IllegalArgumentException.class);
+            }
+        }
     }
 
     @Test
@@ -757,6 +800,19 @@ class RequiresPermissionConsistencyTest {
                 && keywordAt(statement, valuesStart + 2, "value")) {
             valuesStart += 3;
         }
+        // Tooling 1.0.9 writes the PostgreSQL and H2 seeds as INSERT ... SELECT * FROM (VALUES ...) AS seed
+        // WHERE NOT EXISTS (...), so that the script can be run again. Of all INSERT ... SELECT forms only that
+        // one is read: every value stays a literal in a VALUES row.
+        boolean fromValues = false;
+        if (dialect != SqlDialect.MYSQL && keywordAt(statement, valuesStart, "select")) {
+            if (!starAt(statement, valuesStart + 1) || !keywordAt(statement, valuesStart + 2, "from")
+                    || !symbolAt(statement, valuesStart + 3, "(")) {
+                throw new IllegalArgumentException("sys_permission seeds require literal VALUES: an INSERT ... SELECT "
+                        + "is read only in the form SELECT * FROM (VALUES ...)");
+            }
+            valuesStart += 4;
+            fromValues = true;
+        }
         if (!keywordAt(statement, valuesStart, "values")
                 && !(dialect == SqlDialect.MYSQL && keywordAt(statement, valuesStart, "value"))) {
             throw new IllegalArgumentException("sys_permission seeds require literal VALUES");
@@ -778,7 +834,14 @@ class RequiresPermissionConsistencyTest {
             rowStart = end + 1;
         } while (symbolAt(statement, end, ","));
 
-        if (!supportedSuffix(statement, end, dialect)) {
+        if (fromValues) {
+            if (!symbolAt(statement, end, ")")) {
+                throw new IllegalArgumentException("Unclosed VALUES list of the sys_permission INSERT ... SELECT");
+            }
+            if (!supportedSelectTail(statement, end + 1)) {
+                throw new IllegalArgumentException("Unsupported clause after sys_permission VALUES");
+            }
+        } else if (!supportedSuffix(statement, end, dialect)) {
             throw new IllegalArgumentException("Unsupported clause after sys_permission VALUES");
         }
     }
@@ -917,6 +980,43 @@ class RequiresPermissionConsistencyTest {
 
     private static boolean routineKeyword(List<SqlToken> tokens, int index) {
         return keywordAt(tokens, index, "function") || keywordAt(tokens, index, "procedure");
+    }
+
+    private static boolean starAt(List<SqlToken> tokens, int index) {
+        return index < tokens.size() && tokens.get(index).text().equals("*");
+    }
+
+    /** What may follow the VALUES rows of INSERT ... SELECT * FROM (VALUES ...): an optional AS <alias>, then at most
+     * one WHERE [NOT] EXISTS (...) guard — the form init-project writes — and nothing else up to the end. */
+    private static boolean supportedSelectTail(List<SqlToken> tokens, int i) {
+        if (keywordAt(tokens, i, "as")) {
+            if (i + 1 >= tokens.size() || !tokens.get(i + 1).identifier()) {
+                return false;
+            }
+            i += 2;
+        }
+        if (i == tokens.size()) {
+            return true;
+        }
+        if (!keywordAt(tokens, i, "where")) {
+            return false;
+        }
+        i++;
+        if (keywordAt(tokens, i, "not")) {
+            i++;
+        }
+        if (!keywordAt(tokens, i, "exists") || !symbolAt(tokens, i + 1, "(")) {
+            return false;
+        }
+        int depth = 0;
+        for (; i < tokens.size(); i++) {
+            if (symbolAt(tokens, i, "(")) {
+                depth++;
+            } else if (symbolAt(tokens, i, ")") && --depth == 0) {
+                return i + 1 == tokens.size();
+            }
+        }
+        return false;
     }
 
     private static boolean supportedSuffix(List<SqlToken> tokens, int i, SqlDialect dialect) {

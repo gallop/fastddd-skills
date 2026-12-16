@@ -15,7 +15,7 @@ Design-phase workflow for new business systems built on FastDDD. Produces three 
 ## Baseline (checked on these versions; on upgrade change this block and `references/baseline.md` first, then re-scan the other references)
 
 ```text
-Framework io.github.gallop.fastddd:*:1.1.4 (tag v1.1.4) + Tooling io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8 (tag v1.0.8)
+Framework io.github.gallop.fastddd:*:1.1.4 (tag v1.1.4) + Tooling io.github.gallop.fastddd:fastddd-maven-plugin:1.0.9 (tag v1.0.9)
 Two independent version axes: never mix them or write one into the other. The pairing is the entry with status: current in the tooling repository's fastddd-compatibility-matrix.yaml.
 JDK: 21 (hard prerequisite)  Spring Boot: 3.5.16  Maven: 3.9+  — both resolve from Maven Central
 Maven coordinates use io.github.gallop.fastddd; Java package names are com.gallop.fastddd.*

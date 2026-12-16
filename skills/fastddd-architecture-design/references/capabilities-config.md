@@ -1,6 +1,6 @@
 # Optional capability evaluation and configuration baseline (for Phase 7/8)
 
-> Sources: the Framework's `docs/FASTDDD_REFERENCE.md` and the modules' sources at tag v1.1.4, and the configuration of a project generated with `init-project` 1.0.8 (security, cache, event and monitor on). How the modules behave at run time is in the `fastddd-init` skill's [post-generation reference](../../fastddd-init/references/post-generation.md); how they are used in code — the cache annotations and `CacheService`, `SearchService`, `EventPublisher` — is in the Framework's `docs/FASTDDD_REFERENCE.md`. This file keeps the decisions.
+> Sources: the Framework's `docs/FASTDDD_REFERENCE.md` and the modules' sources at tag v1.1.4, and the configuration of a project generated with `init-project` 1.0.9 (security, cache, event and monitor on). How the modules behave at run time is in the `fastddd-init` skill's [post-generation reference](../../fastddd-init/references/post-generation.md); how they are used in code — the cache annotations and `CacheService`, `SearchService`, `EventPublisher` — is in the Framework's `docs/FASTDDD_REFERENCE.md`. This file keeps the decisions.
 
 ## 1. Capability enablement evaluation (Phase 7, per capability)
 
@@ -30,7 +30,7 @@ The generated `application.yml` contains neither key. Both are off by default, a
 
 The generated configuration is the base — three files:
 
-- **`application.yml`**: port 8080, `spring.profiles.active: dev`, the datasource with literal values (`jdbc:postgresql://localhost:5432/<artifactId>`, `postgres`, `your_password` for `postgresql`; a `mysql` URL with `serverTimezone=Asia/Shanghai`, `root` and the same password placeholder), MyBatis-Plus (`id-type` from `init.idStrategy`, logic delete on `deleted`), springdoc, a block under `fastddd:` for each enabled module that has configuration — security, cache, search and monitor; the event module writes none — and no `fastddd:` key at all when every switch is off, logging levels
+- **`application.yml`**: port 8080, `spring.profiles.active: dev`, the datasource with literal values (`jdbc:postgresql://localhost:5432/<artifactId>`, `postgres`, `your_password` for `postgresql`; a `mysql` URL with `serverTimezone=Asia/Shanghai`, `root` and the same password placeholder), MyBatis-Plus (`id-type` from `init.idStrategy`, logic delete on `deleted`), springdoc, a block under `fastddd:` for each enabled module that has configuration — security, cache, search and monitor; the event module writes none — and no `fastddd:` key at all when every switch is off, logging levels; for `h2` with at least one context also `spring.sql.init.schema-locations` with `schema.sql` and `init-data.sql`, which the `dev` profile runs at startup
 - **`application-dev.yml`**: the datasource once more — this file wins under the default profile —, DEBUG logging, documentation on
 - **`application-prod.yml`**: pool sizes, logging to a file, documentation off
 

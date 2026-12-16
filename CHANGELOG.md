@@ -6,6 +6,29 @@ This file records all notable changes to the `fastddd` plugin, following the [Ke
 
 ---
 
+## [0.3.1] - 2026-12-16
+
+The baseline moves to Tooling 1.0.9; Framework stays at 1.1.4. Tooling 1.0.9 changes what `init-project` generates and how `generate-code` and `generate-doc` read tables, so the three skills' statements were checked on it again. What was run, and what was not, is in the README's [version baseline](README.md#version-baseline) section.
+
+### Changed
+- **Version baseline.** Every version, plugin coordinate, eval case and README table entry names Tooling 1.0.9.
+- **`init-data.sql` runs as generated.** The dialect corrections of the database guide are gone: the script is written per database and can be run again on MySQL, PostgreSQL and H2. It creates one sample business table per context, and an H2 project applies it at startup under the `dev` profile — a RICH one together with the new `schema.sql` — so business endpoints work once the tables exist. The login reference's `application-dev.yml` snippet adds only the account file.
+- **One change stays on PostgreSQL.** The generated script still declares `sys_audit_log.success` as `SMALLINT` while the framework writes a boolean; audit rows are stored after it is made `BOOLEAN DEFAULT TRUE`.
+- **Versions in a generated POM.** The POM generated with Tooling 1.0.9 pins Jackson 2.21.5 and Log4j2 2.25.5 itself, so the note of 0.3.0 is replaced and a design no longer adds the two properties.
+- **Three inputs fail the build.** `init.idStrategy` outside `AUTO`, `ASSIGN_ID`, `INPUT`, `NONE`, a startup class named like a class a context generates, and two context names that differ only in case stop `init-project` before anything is generated. The skills state the messages instead of the behaviour they used to cause.
+- **Controller path of a name ending in `s`.** `after_sales` maps to `/api/afterSales`; the scaffold reference states the rule.
+- **`generate-code` and `generate-doc` read one database.** On MySQL the database named in the JDBC URL is read and `nullCatalogMeansCurrent=true` is no longer needed; a URL without a database name is not restricted. System tables are recognised by location, so `sys_user` and the like are documented, and `fastdoc.tablePattern` works. PostgreSQL still reads every schema.
+- **Permission-consistency test template.** The template of the `fastddd-development` skill reads the seeds that Tooling 1.0.9 writes for PostgreSQL and H2, `INSERT … SELECT * FROM (VALUES …) AS seed WHERE NOT EXISTS (…)`; on such projects it used to fail with `Cannot read permission seeds`. Any other `INSERT … SELECT` into `sys_permission` is still refused.
+- **Eval cases.** On the 0.3.1 skills the five portable cases pass with the with-plugin arm (Windows 11, Claude Code 2.1.347): `architecture-design` with 24 of 24 checks, and the four read-only cases. `existing-postgresql` ran out of its 900 s in the first run and passed when run alone right after, so its limit is 1800 s now. In a Linux container, `create-project-login` and `create-project-login-split-coordinates` passed with 5 of 5 checks each (83 turns each) and the acceptance workflow with all 21 independent checks; `create-project` passed 13 of 14 and, after its `compile-command` check was corrected, 14 of 14.
+- **`create-project` eval.** The `compile-command` check also matches the compile command when the agent writes it on the line after a `cd`. The pattern is applied to the JSON form of the call, where a line break is the two characters `\n`, so `\b` before `mvn` did not hold there; the compile outcome was graded from the files all the same.
+- **README and user guide.** The user guide names Tooling 1.0.9; every item of the README's verification list was run again on Tooling 1.0.9, the last one in a Linux container.
+
+### Known issues
+- On PostgreSQL `generate-doc` gives one document for a table that exists in several schemas, with the columns of one of them, and `generate-code` merges them into one class. The fix belongs to the Tooling repository.
+- The generated `sys_audit_log.success` is `SMALLINT` on PostgreSQL and refuses the framework's audit rows. The fix belongs to the Tooling repository.
+
+---
+
 ## [0.3.0] - 2026-12-13
 
 A third skill joins the plugin: `fastddd-architecture-design` designs a system before a project exists and hands its `init-project` command to `fastddd-init`. The baseline is unchanged, Framework 1.1.4 / Tooling 1.0.8. What was run, and what was not verified, is in the README's [version baseline](README.md#version-baseline) section.

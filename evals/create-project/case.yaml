@@ -23,7 +23,7 @@ graders:
   - name: scaffold-command
     type: tool_used
     tool: Bash
-    input_match: 'io\.github\.gallop\.fastddd:fastddd-maven-plugin:1\.0\.8:init-project\b'
+    input_match: 'io\.github\.gallop\.fastddd:fastddd-maven-plugin:1\.0\.9:init-project\b'
   - name: project-coordinates
     type: regex
     target:
@@ -75,12 +75,14 @@ graders:
     target:
       source: file
       path: shop/tooling-version.txt
-    pattern: '^\s*1\.0\.8\s*$'
+    pattern: '^\s*1\.0\.9\s*$'
   # The compile outcome is graded from the files the shell wrote, not from the wording of the reply
   - name: compile-command
     type: tool_used
     tool: Bash
-    input_match: '\bmvn\b(?:[^"\\]|\\.)*\bcompile\b(?:[^"\\]|\\.)*compile\.log'
+  # The pattern is applied to the JSON form of the call, where a line break is the two characters `\n`: `mvn` may
+  # start the command, follow a space or an operator, or follow a line break, as when a `cd` comes first.
+    input_match: '(?:\\[nrt]|[^A-Za-z0-9_\\])mvn\b(?:[^"\\]|\\.)*\bcompile\b(?:[^"\\]|\\.)*compile\.log'
   - name: compile-exit-code
     type: regex
     target:

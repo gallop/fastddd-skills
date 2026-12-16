@@ -1,6 +1,6 @@
 {
   "name": "fastddd",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Agent skills for the FastDDD framework: design a system with fastddd-architecture-design, scaffold a DDD project with fastddd-init and develop it with proven patterns and review checklists using fastddd-development.",
   "author": {
     "name": "Gallop"

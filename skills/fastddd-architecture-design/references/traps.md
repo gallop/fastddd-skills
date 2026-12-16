@@ -17,7 +17,7 @@
 | A9 | Is the ID type the same in all four layers, and is the Jackson switch decided for `Long` ids | Frontend id precision loss |
 | A10 | Do the `fast-ddd-*` dependencies carry `${fastddd.version}` with no hand-written version, and does the document prescribe nothing but the generated POM plus its listed additions | Version split; a POM that does not compile |
 | A11 | Is JDK 21 a hard constraint for the whole team — local and CI | JDK 17 fails the build |
-| A12 | Does the `artifactId` avoid every class name the scaffold generates from a context (`<context>Service`, `<context>Controller`, …) | Two classes of one name; the project does not start (`ConflictingBeanDefinitionException`) |
+| A12 | Does the `artifactId` avoid every class name the scaffold generates from a context (`<context>Service`, `<context>Controller`, …) | Two classes of one name; since Tooling 1.0.9 `init-project` stops with `启动类的名字不能与上下文生成的类同名：…` before generating |
 | A13 | Are context names lowercase `snake_case`, and none of them a Java reserved word | Mangled class and table names; a project that fails to compile |
 | A14 | With own SSO: does the design keep `fastddd.security.jwt.enabled` on | Permission annotations stay in the code and stop being enforced — silently |
 | A15 | Does the table inventory include the system tables (the seven `sys_*` tables, `outbox_events`), and does it say who applies the script | Login and audit fail on a missing table |
