@@ -6,6 +6,11 @@ This file records all notable changes to the `fastddd` plugin, following the [Ke
 
 ---
 
+## [Unreleased]
+
+### Changed
+- **`post-generation.md` of `fastddd-init`.** Two passages that applied only to projects generated with Tooling 1.0.8 or earlier are removed: the paragraph on adding the two version properties by hand, and the FAQ entry on `init-data.sql` failing on PostgreSQL or on a second run. The sentence that `log4j-bom.version` has no effect under the Boot parent stays, in the paragraph on another version.
+
 ## [0.3.1] - 2026-12-16
 
 The baseline moves to Tooling 1.0.9; Framework stays at 1.1.4. Tooling 1.0.9 changes what `init-project` generates and how `generate-code` and `generate-doc` read tables, so the three skills' statements were checked on it again. What was run, and what was not, is in the README's [version baseline](README.md#version-baseline) section.
