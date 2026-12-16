@@ -6,6 +6,11 @@
 
 ---
 
+## [未发布]
+
+### 变更
+- **`fastddd-init` 的 `post-generation.md`**：删掉两段只对 Tooling 1.0.8 及更早生成的项目成立的说明——手工加两个版本属性的那一段，以及 `init-data.sql` 在 PostgreSQL 上执行失败、或第二次执行失败的那条 FAQ。“`log4j-bom.version` 在 Boot parent 下不起作用”这一句保留，挪到了讲需要别的版本的那一段。
+
 ## [0.3.1] - 2026-12-16
 
 基线升到 Tooling 1.0.9，Framework 仍是 1.1.4。Tooling 1.0.9 改了 `init-project` 生成的内容，也改了 `generate-code`、`generate-doc` 读表的方式，所以三个技能里的相关陈述都在它上面重新核对过。跑了什么、哪些没有跑，见 README 的[版本基线](README.zh-CN.md#版本基线)一节。
