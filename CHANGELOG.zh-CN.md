@@ -6,7 +6,7 @@
 
 ---
 
-## [0.3.1] - 2026-12-15
+## [0.3.1] - 2026-12-16
 
 基线升到 Tooling 1.0.9，Framework 仍是 1.1.4。Tooling 1.0.9 改了 `init-project` 生成的内容，也改了 `generate-code`、`generate-doc` 读表的方式，所以三个技能里的相关陈述都在它上面重新核对过。跑了什么、哪些没有跑，见 README 的[版本基线](README.zh-CN.md#版本基线)一节。
 
@@ -19,11 +19,11 @@
 - **名字以 s 结尾的上下文的接口路径**：`after_sales` 对应 `/api/afterSales`；脚手架参考写明了这条规则。
 - **`generate-code`、`generate-doc` 只读一个库**：MySQL 上读 JDBC URL 里写的那个库，不再需要 `nullCatalogMeansCurrent=true`；URL 里没写库名时不限库。系统表按所在位置判断，所以 `sys_user` 这类表会写进文档，`fastdoc.tablePattern` 也生效了。PostgreSQL 仍然读整个库的所有 schema。
 - **权限一致性测试模板**：`fastddd-development` 技能的模板能读 Tooling 1.0.9 为 PostgreSQL 和 H2 写出的种子，即 `INSERT … SELECT * FROM (VALUES …) AS seed WHERE NOT EXISTS (…)`；此前在这样的项目上它报 `Cannot read permission seeds`。其他往 `sys_permission` 插入的 `INSERT … SELECT` 仍然拒绝。
-- **评测用例**：在 0.3.1 的技能上，五个 portable 用例带技能的一臂都通过（Windows 11，Claude Code 2.1.347）：`architecture-design` 24 项检查全过，四个只读用例也通过。其中 `existing-postgresql` 在第一次运行里 900 秒超时，紧接着单独重跑通过，所以它的上限现在是 1800 秒。
-- **README 和使用指南**：使用指南里的版本改为 Tooling 1.0.9；验证清单标出了哪些是在 Tooling 1.0.8 上跑的、没有在 1.0.9 上重跑。
+- **评测用例**：在 0.3.1 的技能上，五个 portable 用例带技能的一臂都通过（Windows 11，Claude Code 2.1.347）：`architecture-design` 24 项检查全过，四个只读用例也通过。其中 `existing-postgresql` 在第一次运行里 900 秒超时，紧接着单独重跑通过，所以它的上限现在是 1800 秒。Linux 容器里，`create-project-login` 和 `create-project-login-split-coordinates` 各 5 项检查全过（各 83 轮），验收流程 21 项独立检查全过；`create-project` 先是 14 项过了 13 项，`compile-command` 检查修正后 14 项全过。
+- **`create-project` 评测**：代理把编译命令写在 `cd` 的下一行时，`compile-command` 检查也能认出它。正则作用在调用的 JSON 形式上，换行在那里是 `\n` 两个字符，`mvn` 前面的 `\b` 在那里不成立；编译结果本来就是按文件评的。
+- **README 和使用指南**：使用指南里的版本改为 Tooling 1.0.9；验证清单里的每一项都在 Tooling 1.0.9 上重跑过，最后一项在 Linux 容器里。
 
 ### 已知问题
-- 没有在 Tooling 1.0.9 上重跑的：需要构建或运行项目的五个评测用例（`create-project`、`create-project-login`、`create-project-login-split-coordinates`、`cancel-order-item`、`review-order-item-change`）和验收流程，它们都在 Linux 容器里运行。
 - PostgreSQL 上，一张表同时存在于多个 schema 时，`generate-doc` 只出一份文档且只列其中一个 schema 的列，`generate-code` 把它们合并成一个类。修复在 Tooling 仓库。
 - 生成的 `sys_audit_log.success` 在 PostgreSQL 上是 `SMALLINT`，框架的审计行存不进去。修复在 Tooling 仓库。
 
